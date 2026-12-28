@@ -15,6 +15,8 @@
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
       color-scheme: light;
@@ -172,6 +174,14 @@
     .notif-slide-down {
       animation: notifSlideDown 200ms ease-out;
     }
+    .leaflet-container {
+      z-index: 10;
+      font-family: inherit;
+    }
+
+    html.dark .leaflet-tile-pane {
+      filter: brightness(0.82) contrast(1.05) invert(0.92) hue-rotate(180deg);
+    }
   </style>
 </head>
 <body class="antialiased">
@@ -324,6 +334,258 @@
 
     function getAnyRoteiroInfo(id) {
       return ROTEIROS.find((r) => r.id === id) || ROTEIROS_SELETIVA.find((r) => r.id === id) || null;
+    }
+  // ---------- API DE MAPA, ROTA APROXIMADA E SINCRONIZAÇÃO ----------
+    const LIVE_SYNC_CONFIG = {
+      storageKey: "reciclame_live_tracking_v1",
+      channelName: "reciclame_live_channel_v1",
+      // Opcional: cole aqui a URL do seu Firebase Realtime Database (ex: "https://seu-app-default-rtdb.firebaseio.com")
+      // para sincronizar motorista e morador em aparelhos diferentes sem precisar de servidor próprio.
+      firebaseDbUrl: "",
+    };
+
+    // Coordenadas aproximadas dos roteiros em Canoinhas/SC
+    const ROUTE_GEO_PATHS = {
+      "001": [[-26.1655, -50.4085], [-26.1682, -50.3995], [-26.1585, -50.3955], [-26.1552, -50.3920]],
+      "002": [[-26.1655, -50.4085], [-26.1620, -50.4150], [-26.1580, -50.4215]],
+      "003": [[-26.1865, -50.3590], [-26.1915, -50.3655], [-26.1815, -50.3525]],
+      "004": [[-26.1788, -50.3915], [-26.1765, -50.3885], [-26.1748, -50.3930], [-26.1795, -50.3948]],
+      "005": [[-26.1772, -50.3901], [-26.1742, -50.3865], [-26.1755, -50.3825], [-26.1790, -50.3855]],
+      "006": [[-26.1845, -50.3765], [-26.1872, -50.3715], [-26.1895, -50.3755]],
+      "007": [[-26.1825, -50.3790], [-26.1840, -50.3730], [-26.1868, -50.3695]],
+      "008": [[-26.1645, -50.3745], [-26.1675, -50.3705], [-26.1695, -50.3675]],
+      "009": [[-26.1715, -50.3785], [-26.1745, -50.3830], [-26.1772, -50.3875]],
+      "010": [[-26.1915, -50.3820], [-26.1945, -50.3720], [-26.1895, -50.3755]],
+      "101": [[-26.1655, -50.4085], [-26.1682, -50.3995], [-26.1645, -50.3960]],
+      "102": [[-26.1620, -50.4150], [-26.1665, -50.4070], [-26.1710, -50.3990]],
+      "103": [[-26.1865, -50.3590], [-26.1915, -50.3655], [-26.1815, -50.3525]],
+      "104": [[-26.1695, -50.3675], [-26.1720, -50.3635], [-26.1670, -50.3610]],
+      "105": [[-26.1645, -50.3745], [-26.1715, -50.3785], [-26.1745, -50.3725]],
+      "106": [[-26.1915, -50.3820], [-26.1950, -50.3860], [-26.1885, -50.3885]],
+      "107": [[-26.1772, -50.3901], [-26.1742, -50.3865], [-26.1795, -50.3920]],
+      "108": [[-26.1585, -50.3955], [-26.1552, -50.3920], [-26.1520, -50.3970]],
+      "109": [[-26.1845, -50.3765], [-26.1945, -50.3720], [-26.1895, -50.3755]],
+      "110": [[-26.1825, -50.3790], [-26.1868, -50.3695], [-26.1895, -50.3755]],
+    };
+
+    const osrmRouteCache = {};
+
+    function approximateCoords(lat, lng) {
+      // Arredonda para ~350m para preservar privacidade (LGPD) e exibir região aproximada
+      return [
+        Math.round(lat * 300) / 300,
+        Math.round(lng * 300) / 300,
+      ];
+    }
+
+    function interpolateRoutePoint(points, progress) {
+      if (!points || points.length === 0) return [-26.1772, -50.3901];
+      if (points.length === 1 || progress <= 0) return points[0];
+      if (progress >= 1) return points[points.length - 1];
+      const totalSegs = points.length - 1;
+      const scaled = progress * totalSegs;
+      const idx = Math.min(totalSegs - 1, Math.floor(scaled));
+      const t = scaled - idx;
+      const [lat1, lng1] = points[idx];
+      const [lat2, lng2] = points[idx + 1];
+      return [lat1 + (lat2 - lat1) * t, lng1 + (lng2 - lng1) * t];
+    }
+
+    async function fetchOsrmRoadRoute(routeId) {
+      if (osrmRouteCache[routeId]) return osrmRouteCache[routeId];
+      const waypoints = ROUTE_GEO_PATHS[routeId] || [[-26.1772, -50.3901]];
+      if (waypoints.length < 2) return waypoints;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      try {
+        const coordsParam = waypoints.map(([lat, lng]) => `${lng},${lat}`).join(";");
+        const res = await fetch(
+          `https://router.project-osrm.org/route/v1/driving/${coordsParam}?overview=full&geometries=geojson`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) throw new Error("OSRM indisponível");
+        const data = await res.json();
+        const geom = data?.routes?.[0]?.geometry?.coordinates;
+        if (Array.isArray(geom) && geom.length > 1) {
+          const latLngs = geom.map(([lng, lat]) => [lat, lng]);
+          osrmRouteCache[routeId] = latLngs;
+          return latLngs;
+        }
+      } catch (_) {
+      } finally {
+        clearTimeout(timeoutId);
+      }
+      return waypoints;
+    }
+
+    function readLocalLiveTracking() {
+      try {
+        const raw = localStorage.getItem(LIVE_SYNC_CONFIG.storageKey);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function publishLiveTracking(payload) {
+      try {
+        if (payload) {
+          localStorage.setItem(LIVE_SYNC_CONFIG.storageKey, JSON.stringify(payload));
+        } else {
+          localStorage.removeItem(LIVE_SYNC_CONFIG.storageKey);
+        }
+      } catch (_) {}
+
+      try {
+        if (typeof BroadcastChannel !== "undefined") {
+          const bc = new BroadcastChannel(LIVE_SYNC_CONFIG.channelName);
+          bc.postMessage(payload);
+          bc.close();
+        }
+      } catch (_) {}
+
+      if (LIVE_SYNC_CONFIG.firebaseDbUrl) {
+        try {
+          const url = `${LIVE_SYNC_CONFIG.firebaseDbUrl.replace(/\/$/, "")}/liveTracking.json`;
+          await fetch(url, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+        } catch (_) {}
+      }
+    }
+
+    function compactRoutePath(points, maxPoints = 120) {
+      if (!Array.isArray(points) || points.length <= maxPoints) return points || [];
+      const step = Math.ceil((points.length - 1) / (maxPoints - 1));
+      const compact = points.filter((_, index) => index % step === 0);
+      const last = points[points.length - 1];
+      if (compact[compact.length - 1] !== last) compact.push(last);
+      return compact;
+    }
+
+    function LiveTruckMap({ routeId, trackingData = null }) {
+      const mapElementRef = useRef(null);
+      const mapRef = useRef(null);
+      const layersRef = useRef([]);
+      const hasFittedRouteRef = useRef(false);
+      const [mapUnavailable, setMapUnavailable] = useState(false);
+
+      useEffect(() => {
+        const element = mapElementRef.current;
+        const leaflet = window.L;
+        if (!element || !leaflet) {
+          setMapUnavailable(true);
+          return undefined;
+        }
+
+        let map;
+        try {
+          map = leaflet.map(element, { scrollWheelZoom: false });
+          const tiles = leaflet.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            maxZoom: 19,
+          });
+          tiles.on("tileerror", () => setMapUnavailable(true));
+          tiles.addTo(map);
+          mapRef.current = map;
+          setMapUnavailable(false);
+        } catch (_) {
+          if (map) map.remove();
+          mapRef.current = null;
+          setMapUnavailable(true);
+          return undefined;
+        }
+
+        return () => {
+          layersRef.current.forEach((layer) => {
+            if (map.hasLayer(layer)) map.removeLayer(layer);
+          });
+          layersRef.current = [];
+          map.remove();
+          mapRef.current = null;
+        };
+      }, []);
+
+      useEffect(() => {
+        const map = mapRef.current;
+        const leaflet = window.L;
+        if (!map || !leaflet) return;
+
+        layersRef.current.forEach((layer) => {
+          if (map.hasLayer(layer)) map.removeLayer(layer);
+        });
+        layersRef.current = [];
+
+        const sourcePath = Array.isArray(trackingData?.routePath) && trackingData.routePath.length > 1
+          ? trackingData.routePath
+          : ROUTE_GEO_PATHS[String(routeId)] || [];
+        const routePoints = sourcePath.filter((point) =>
+          Array.isArray(point) && Number.isFinite(point[0]) && Number.isFinite(point[1])
+        );
+
+        if (routePoints.length > 1) {
+          const routeLine = leaflet.polyline(routePoints, {
+            color: "#1E7A46",
+            weight: 5,
+            opacity: 0.82,
+          }).addTo(map);
+          layersRef.current.push(routeLine);
+          if (!hasFittedRouteRef.current) {
+            map.fitBounds(routeLine.getBounds(), { padding: [24, 24] });
+            hasFittedRouteRef.current = true;
+          }
+        } else if (routePoints.length === 1 && !hasFittedRouteRef.current) {
+          map.setView(routePoints[0], 14);
+          hasFittedRouteRef.current = true;
+        }
+
+        const position = trackingData?.position;
+        if (Array.isArray(position) && position.length === 2 && position.every(Number.isFinite)) {
+          const approximateArea = leaflet.circle(position, {
+            radius: 350,
+            color: "#1E7A46",
+            fillColor: "#38B570",
+            fillOpacity: 0.16,
+            weight: 2,
+          }).addTo(map);
+          const truckMarker = leaflet.marker(position, {
+            icon: leaflet.divIcon({
+              className: "live-truck-marker",
+              html: '<span style="display:block;font-size:26px;line-height:30px">🚛</span>',
+              iconSize: [32, 32],
+              iconAnchor: [16, 16],
+            }),
+            title: "Posição aproximada do caminhão",
+          }).addTo(map);
+          layersRef.current.push(approximateArea, truckMarker);
+          if (trackingData.source === "gps") map.panTo(position, { animate: false });
+        }
+
+        map.invalidateSize({ pan: false });
+      }, [routeId, trackingData]);
+
+      return (
+        <div className="space-y-2">
+          <div
+            ref={mapElementRef}
+            className="w-full h-64 min-h-[256px] rounded-2xl border border-[var(--border)] bg-[var(--surface-alt)] overflow-hidden"
+            role="application"
+            aria-label={`Mapa do roteiro ${routeId || "selecionado"}`}
+          />
+          {mapUnavailable && (
+            <p className="rounded-xl bg-[var(--surface-alt)] p-3 text-[13px] leading-[18px] text-[var(--text-muted)]" role="status">
+              O mapa está indisponível offline ou a biblioteca não carregou. O acompanhamento continua em modo aproximado.
+            </p>
+          )}
+          <p className="text-[13px] leading-[18px] text-[var(--text-muted)]">
+            {trackingData?.active
+              ? `Posição aproximada${trackingData.source === "gps" ? " via GPS" : " simulada"} · margem visual de cerca de 350 m.`
+              : "Traçado aproximado do roteiro; a posição ao vivo aparece quando a coleta começar."}
+          </p>
+        </div>
+      );
     }
 
     const AREA_SHAPES = {
@@ -1753,6 +2015,64 @@
       const [selectedStopRouteId, setSelectedStopRouteId] = useState("001");
       const [driverView, setDriverView] = useState("roteiros");
       const [driverNotifPreview, setDriverNotifPreview] = useState(null);
+      const [liveTracking, setLiveTracking] = useState(() => readLocalLiveTracking());
+      const [driverUseGps, setDriverUseGps] = useState(false);
+      const gpsWatchIdRef = useRef(null);
+      const simIntervalRef = useRef(null);
+
+      useEffect(() => {
+        let bc = null;
+        if (typeof BroadcastChannel !== "undefined") {
+          bc = new BroadcastChannel(LIVE_SYNC_CONFIG.channelName);
+          bc.onmessage = (ev) => setLiveTracking(ev.data || null);
+        }
+        const onStorage = (e) => {
+          if (e.key === LIVE_SYNC_CONFIG.storageKey) {
+            try {
+              setLiveTracking(e.newValue ? JSON.parse(e.newValue) : null);
+            } catch (_) {
+              setLiveTracking(null);
+            }
+          }
+        };
+        window.addEventListener("storage", onStorage);
+
+        let fbTimer = null;
+        if (LIVE_SYNC_CONFIG.firebaseDbUrl) {
+          const url = `${LIVE_SYNC_CONFIG.firebaseDbUrl.replace(/\/$/, "")}/liveTracking.json`;
+          fbTimer = setInterval(async () => {
+            try {
+              const r = await fetch(url);
+              if (r.ok) {
+                const data = await r.json();
+                setLiveTracking(data || null);
+              }
+            } catch (_) {}
+          }, 5000);
+        }
+
+        return () => {
+          if (bc) bc.close();
+          window.removeEventListener("storage", onStorage);
+          if (fbTimer) clearInterval(fbTimer);
+        };
+      }, []);
+
+      const stopTrackingWatchers = () => {
+        if (gpsWatchIdRef.current !== null && navigator.geolocation) {
+          navigator.geolocation.clearWatch(gpsWatchIdRef.current);
+          gpsWatchIdRef.current = null;
+        }
+        if (simIntervalRef.current) {
+          clearInterval(simIntervalRef.current);
+          simIntervalRef.current = null;
+        }
+      };
+
+      useEffect(() => () => {
+        stopTrackingWatchers();
+        void publishLiveTracking(null);
+      }, []);
       const [collectionLogs, setCollectionLogs] = useState(INITIAL_LOGS);
       const [residentCounts, setResidentCounts] = useState(() =>
         ROTEIROS.reduce((acc, r) => ({ ...acc, [r.id]: r.initialResidents }), {})
@@ -2121,8 +2441,33 @@
       const activeRoteiroInfo = getAnyRoteiroInfo(activeStop?.routeId) || ROTEIROS[0];
       const isDriverSeletiva = currentDriverRoute.collectionType === "coleta seletiva";
 
-      const handleStartCollection = () => {
+      const startRouteSimulation = (routeId, routePath, collectionType, locais) => {
+        stopTrackingWatchers();
+        let progress = 0;
+        const publishPosition = () => {
+          const point = interpolateRoutePoint(routePath, progress);
+          const payload = {
+            active: true,
+            routeId,
+            collectionType,
+            locais,
+            position: approximateCoords(point[0], point[1]),
+            routePath,
+            source: "simulation",
+            updatedAt: Date.now(),
+          };
+          setLiveTracking(payload);
+          void publishLiveTracking(payload);
+          progress = Math.min(1, progress + 0.015);
+        };
+        publishPosition();
+        simIntervalRef.current = setInterval(publishPosition, 5000);
+      };
+
+      const handleStartCollection = async () => {
         if (!activeStop || activeStop.status !== "pendente") return;
+        stopTrackingWatchers();
+        const routePath = compactRoutePath(await fetchOsrmRoadRoute(activeStop.routeId));
         const now = new Date();
         const hh = String(now.getHours()).padStart(2, "0");
         const mm = String(now.getMinutes()).padStart(2, "0");
@@ -2145,6 +2490,44 @@
         const roteiroObj = getAnyRoteiroInfo(activeStop.routeId);
         const isSeletiva = currentDriverRoute.collectionType === "coleta seletiva";
         const locaisTexto = roteiroObj ? formatLocaisNatural(roteiroObj.locais) : "seu bairro";
+        const collectionType = isSeletiva ? "Coleta seletiva" : "Lixo comum";
+        const initialTracking = {
+          active: true,
+          routeId: activeStop.routeId,
+          collectionType,
+          locais: locaisTexto,
+          position: approximateCoords(routePath[0][0], routePath[0][1]),
+          routePath,
+          source: driverUseGps ? "gps" : "simulation",
+          updatedAt: Date.now(),
+        };
+        setLiveTracking(initialTracking);
+        void publishLiveTracking(initialTracking);
+
+        if (driverUseGps && navigator.geolocation) {
+          gpsWatchIdRef.current = navigator.geolocation.watchPosition(
+            (position) => {
+              const payload = {
+                ...initialTracking,
+                position: approximateCoords(position.coords.latitude, position.coords.longitude),
+                source: "gps",
+                updatedAt: Date.now(),
+              };
+              setLiveTracking(payload);
+              void publishLiveTracking(payload);
+            },
+            () => {
+              stopTrackingWatchers();
+              showToast("Não foi possível acessar o GPS. A simulação aproximada foi ativada.");
+              startRouteSimulation(activeStop.routeId, routePath, collectionType, locaisTexto);
+            },
+            { enableHighAccuracy: false, maximumAge: 5000, timeout: 10000 }
+          );
+        } else {
+          if (driverUseGps) showToast("GPS indisponível neste navegador. Usando simulação aproximada.");
+          startRouteSimulation(activeStop.routeId, routePath, collectionType, locaisTexto);
+        }
+
         const activeChannelLabel = registeredResident.isRegistered
           ? getChannelShortLabel(registeredResident.channel)
           : "App";
@@ -2186,11 +2569,17 @@
           ...prev,
         ]);
 
-        showToast(`Coleta iniciada! ${residentsInRoute} moradores do roteiro ${activeStop.routeId} receberam o aviso.`);
+        const trackingNote = driverUseGps && !navigator.geolocation
+          ? " O GPS não está disponível; a posição será simulada."
+          : "";
+        showToast(`Coleta iniciada! ${residentsInRoute} moradores do roteiro ${activeStop.routeId} receberam o aviso.${trackingNote}`);
       };
 
       const handleFinishCollection = () => {
         if (!activeStop || activeStop.status !== "em_andamento") return;
+        stopTrackingWatchers();
+        setLiveTracking(null);
+        void publishLiveTracking(null);
         setRoutes((prev) =>
           prev.map((route) =>
             route.id !== currentDriverRoute.id
@@ -2837,7 +3226,25 @@
                         </span>
                       </div>
                     </section>
-
+                    {liveTracking && liveTracking.active && (
+                      <section className={CARD_CLS}>
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[16px] leading-[24px] font-semibold text-[var(--text)]">
+                              Acompanhar caminhão no mapa
+                            </p>
+                            <span className={CAPTION_CLS}>Roteiro {liveTracking.routeId}</span>
+                          </div>
+                          <p className={CAPTION_CLS}>
+                            {liveTracking.locais} ({liveTracking.collectionType})
+                          </p>
+                          <LiveTruckMap
+                            routeId={liveTracking.routeId}
+                            trackingData={liveTracking}
+                          />
+                        </div>
+                      </section>
+                    )}
                     <section className="space-y-4">
                       {notices.map((notice, index) => (
                         <article
@@ -3781,6 +4188,10 @@
                       <section className={CARD_CLS}>
                         <div className="space-y-4">
                           <p className={CAPTION_CLS}>{isDriverSeletiva ? "Mapa simplificado – Coleta seletiva 101 a 110 (atual em verde)" : "Mapa simplificado – Lixo comum 001 a 010 (atual em verde)"}</p>
+                          <LiveTruckMap
+                            routeId={activeStop?.routeId}
+                            trackingData={liveTracking?.active && String(liveTracking.routeId) === String(activeStop?.routeId) ? liveTracking : null}
+                          />
                           <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-alt)] p-4">
                             <svg viewBox="0 0 320 175" className="w-full h-auto" role="img" aria-label="Mapa dos 10 roteiros de Canoinhas">
                               <path
@@ -3789,18 +4200,13 @@
                                 strokeWidth="3"
                                 strokeLinecap="round"
                               />
-                              {[
-                                { id: "001", x: 16, y: 20 },
-                                { id: "002", x: 76, y: 20 },
-                                { id: "003", x: 136, y: 20 },
-                                { id: "004", x: 196, y: 20 },
-                                { id: "005", x: 256, y: 20 },
-                                { id: "006", x: 16, y: 98 },
-                                { id: "007", x: 76, y: 98 },
-                                { id: "008", x: 136, y: 98 },
-                                { id: "009", x: 196, y: 98 },
-                                { id: "010", x: 256, y: 98 },
-                              ].map((box) => {
+                              {Array.from({ length: 10 }, (_, index) => ({
+                                id: isDriverSeletiva
+                                  ? String(index + 101)
+                                  : String(index + 1).padStart(3, "0"),
+                                x: 16 + (index % 5) * 60,
+                                y: index < 5 ? 20 : 98,
+                              })).map((box) => {
                                 const highlighted = activeStop && activeStop.routeId === box.id;
                                 const inCurrentRoute = currentDriverRoute.stops.some((s) => s.routeId === box.id);
                                 return (
@@ -3882,9 +4288,23 @@
 
                     <section className="space-y-4">
                       {activeStop && activeStop.status === "pendente" && (
-                        <button type="button" onClick={handleStartCollection} className={BTN_PRIMARY}>
-                          Iniciar coleta (Roteiro {activeStop.routeId})
-                        </button>
+                        <>
+                          <label className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[14px] leading-[20px] text-[var(--text)]">
+                            <input
+                              type="checkbox"
+                              checked={driverUseGps}
+                              onChange={(event) => setDriverUseGps(event.target.checked)}
+                              className="mt-0.5 h-5 w-5 accent-[var(--brand)]"
+                            />
+                            <span>
+                              Usar GPS real do dispositivo
+                              <span className="block text-[13px] leading-[18px] text-[var(--text-muted)]">A posição compartilhada será arredondada; sem GPS, será usada uma simulação.</span>
+                            </span>
+                          </label>
+                          <button type="button" onClick={handleStartCollection} className={BTN_PRIMARY}>
+                            Iniciar coleta (Roteiro {activeStop.routeId})
+                          </button>
+                        </>
                       )}
                       {activeStop && activeStop.status === "em_andamento" && (
                         <button
