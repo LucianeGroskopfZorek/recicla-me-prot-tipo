@@ -6,6 +6,15 @@ Protótipo web clicável, *mobile-first*, desenvolvido para apoiar a coleta de l
 
 ---
 
+## Vídeo do pitch
+
+
+
+https://github.com/user-attachments/assets/6fe2111b-32aa-49fc-8c88-fc892ece59ef
+
+
+---
+
 ## Sobre o projeto
 
 A coleta de resíduos em Canoinhas/SC tem dias definidos por região, mas ocorre dentro de faixas de horário (**manhã**, das 05:00 às 14:00, e **tarde**, das 15:00 às 23:45), o que faz muitos moradores perderem a passagem do caminhão.
@@ -59,4 +68,4 @@ O **Recicla-me** resolve esse problema conectando três perfis em um fluxo simpl
 ├── index.html   # Aplicação completa do protótipo Recicla-me
 ├── logo.png     # Logotipo oficial (Recicla-me — Reciclar é transformar o futuro)
 └── README.md    # Documentação do projeto
-
+```
