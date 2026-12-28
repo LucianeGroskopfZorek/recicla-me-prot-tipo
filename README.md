@@ -25,10 +25,11 @@ O **Recicla-me** resolve esse problema conectando três perfis em um fluxo simpl
 - **Dias de coleta:**
   - **Pelo meu bairro:** campo com busca entre os bairros de Canoinhas/SC. Em bairros atendidos por mais de um roteiro (*Centro*, *Campo d'Água Verde*, *Industrial* e *Jardim Esperança*), exibe um **mapa esquemático interativo** (Áreas A, B, C com cores e padrões distintos para acessibilidade) sincronizado com os cartões.
   - **Pelo dia da coleta:** filtro por tipo (*Lixo comum* / *Coleta seletiva*) e por dia da semana (`Seg` a `Sáb`).
-- **Cadastro de avisos (sem depender de QR Code):** escolha do bairro/área e seleção de canal entre **WhatsApp**, **E-mail**, **SMS** ou **Notificação no app** (simulação visual), com aceite da LGPD. O QR Code é mantido como atalho opcional no cabeçalho.
+- **Cadastro de avisos:** escolha do bairro/área e seleção de canal entre **WhatsApp**, **E-mail**, **SMS** ou **Notificação no app** (simulação visual), com aceite da LGPD.
 - **Avisos:** lista de notificações recebidas com etiqueta do canal e contador de novos avisos no menu inferior.
 - **Jogo da separação:** 10 rodadas educativas com ilustrações arrastáveis e 5 lixeiras 3D interativas (*Papel*, *Plástico*, *Vidro*, *Metal* e *Orgânico*), pontuação, 3 vidas e dicas a cada jogada.
-- **Fale com a Secretaria do Meio Ambiente:** formulário em 3 passos (tipo de solicitação, local com mapa se aplicável, canal de resposta ou denúncia anônima), geração de protocolo (`RM-2026-000123`) e tela para acompanhar o andamento (*Recebido*, *Em análise*, *Encaminhado*, *Respondido*).
+- **Fale com a Secretaria do Meio Ambiente:** formulário em 3 passos (tipo de solicitação, local, contato identificado ou denúncia anônima), incluindo agendamento preferencial de poda/material verde com três confirmações e geração de protocolo (`RM-2026-000123`).
+- **Mural do Programa Moeda Verde:** tela informativa dentro da área de avisos; o mural atual é demonstrativo e não está conectado a calendário de ações.
 
 ### 2. Motorista (área restrita — login simulado)
 - Seleção entre **Rota da manhã** (roteiros `001`, `007`, `010`) e **Rota da tarde** (roteiros `002`, `003`, `004`, `005`, `006`, `008`, `009`).

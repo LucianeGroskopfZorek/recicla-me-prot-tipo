@@ -312,14 +312,14 @@
     const BAIRROS = [
       { id: "agua-verde", name: "Água Verde", routeIds: ["010"], searchAliases: "Vila Militar São Marcos Cohab 2", seletivaByRoute: { "010": ["106"] } },
       { id: "alto-palmeira", name: "Alto da Palmeira", routeIds: ["008"], searchAliases: "Alto das Palmeiras Subestação", seletivaByRoute: { "008": ["105"] } },
-      { id: "alto-tijuca", name: "Alto da Tijuca", routeIds: ["001"], seletivaByRoute: { "001": ["101"] } },
+      { id: "alto-tijuca", name: "Alto da Tijuca", routeIds: ["001"], searchAliases: "Jardim Esperança Parcial Jardim Esperança", seletivaByRoute: { "001": ["101"] } },
       { id: "boa-vista", name: "Boa Vista", routeIds: ["009"], searchAliases: "Subestação", seletivaByRoute: { "009": ["105"] } },
-      { id: "campo-agua-verde", name: "Campo d'Água Verde", routeIds: ["006", "007", "010"], seletivaByRoute: { "006": ["110"], "007": ["109"], "010": ["109"] } },
-      { id: "centro", name: "Centro", routeIds: ["005", "009"], seletivaByRoute: { "005": ["107"], "009": ["107", "105"] } },
-      { id: "regiao-unc", name: "Região da UNC e ruas centrais", routeIds: ["004"], seletivaByRoute: { "004": ["107"] } },
+      { id: "campo-agua-verde", name: "Campo d'Água Verde", routeIds: ["006", "007", "010"], searchAliases: "Parcial Campo d'Água Verde", seletivaByRoute: { "006": ["110"], "007": ["109"], "010": ["109"] } },
+      { id: "centro", name: "Centro", routeIds: ["005", "009"], searchAliases: "Parcial Centro", seletivaByRoute: { "005": ["107"], "009": ["107", "105"] } },
+      { id: "regiao-unc", name: "Região da UNC e ruas centrais", routeIds: ["004"], searchAliases: "Quarteirão UNC Rua 3 de Maio Rua José Boiteux Rua Cel. Albuquerque Rua Vidal Ramos Rua Major Vieira Rua Francisco de Paula Pereira Rua Frei Menandro Campos", seletivaByRoute: { "004": ["107"] } },
       { id: "industrial", name: "Industrial", routeIds: ["003", "010"], searchAliases: "Industrial 1 Industrial 2", seletivaByRoute: { "003": ["103"], "010": ["109"] } },
-      { id: "jardim-esperanca", name: "Jardim Esperança", routeIds: ["001", "002"], seletivaByRoute: { "001": ["101"], "002": ["102"] } },
-      { id: "santa-cruz", name: "Loteamento Santa Cruz / Estrada João Leandro", routeIds: ["002"], searchAliases: "Av. Senador Ivo D'Aquino", seletivaByRoute: { "002": ["102"] } },
+      { id: "jardim-esperanca", name: "Jardim Esperança", routeIds: ["001", "002"], searchAliases: "Parcial Jardim Esperança", seletivaByRoute: { "001": ["101"], "002": ["102"] } },
+      { id: "santa-cruz", name: "Loteamento Santa Cruz / Estrada João Leandro", routeIds: ["002"], searchAliases: "Av. Senador Ivo D'Aquino Lot. Santa Cruz", seletivaByRoute: { "002": ["102"] } },
       { id: "marcilio-dias", name: "Marcílio Dias", routeIds: ["001"], seletivaByRoute: { "001": ["108"] } },
       { id: "piedade", name: "Piedade", routeIds: ["008"], seletivaByRoute: { "008": ["104"] } },
       { id: "sossego", name: "Sossego", routeIds: ["003"], seletivaByRoute: { "003": ["103"] } },
@@ -328,8 +328,12 @@
 
     function getSeletivaForSelection(bairroId, routeId) {
       const bairro = BAIRROS.find((b) => b.id === bairroId);
-      const selIds = bairro?.seletivaByRoute?.[routeId] || Object.values(bairro?.seletivaByRoute || {})[0] || [];
-      return selIds.map((id) => ROTEIROS_SELETIVA.find((r) => r.id === id)).filter(Boolean);
+      const selIds = routeId
+        ? bairro?.seletivaByRoute?.[routeId] || []
+        : Object.values(bairro?.seletivaByRoute || {}).flat();
+      return [...new Set(selIds)]
+        .map((id) => ROTEIROS_SELETIVA.find((r) => r.id === id))
+        .filter(Boolean);
     }
 
     function getAnyRoteiroInfo(id) {
@@ -465,12 +469,13 @@
       return compact;
     }
 
-    function LiveTruckMap({ routeId, trackingData = null }) {
+    function LiveTruckMap({ routeId, trackingData = null, heightClass = "h-[220px]" }) {
       const mapElementRef = useRef(null);
       const mapRef = useRef(null);
       const layersRef = useRef([]);
       const hasFittedRouteRef = useRef(false);
       const [mapUnavailable, setMapUnavailable] = useState(false);
+      const [mapExploreEnabled, setMapExploreEnabled] = useState(false);
 
       useEffect(() => {
         const element = mapElementRef.current;
@@ -482,7 +487,12 @@
 
         let map;
         try {
-          map = leaflet.map(element, { scrollWheelZoom: false });
+          map = leaflet.map(element, {
+            dragging: false,
+            scrollWheelZoom: false,
+            touchZoom: false,
+            tap: false,
+          });
           const tiles = leaflet.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
             attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
             maxZoom: 19,
@@ -566,14 +576,38 @@
         map.invalidateSize({ pan: false });
       }, [routeId, trackingData]);
 
+      const toggleMapExploration = () => {
+        const map = mapRef.current;
+        if (!map) return;
+        const nextEnabled = !mapExploreEnabled;
+        if (nextEnabled) {
+          map.dragging.enable();
+          map.touchZoom.enable();
+        } else {
+          map.dragging.disable();
+          map.touchZoom.disable();
+        }
+        setMapExploreEnabled(nextEnabled);
+      };
+
       return (
         <div className="space-y-2">
-          <div
-            ref={mapElementRef}
-            className="w-full h-64 min-h-[256px] rounded-2xl border border-[var(--border)] bg-[var(--surface-alt)] overflow-hidden"
-            role="application"
-            aria-label={`Mapa do roteiro ${routeId || "selecionado"}`}
-          />
+          <div className="relative">
+            <div
+              ref={mapElementRef}
+              className={`w-full ${heightClass} rounded-2xl border border-[var(--border)] bg-[var(--surface-alt)] overflow-hidden`}
+              role="application"
+              aria-label={`Mapa do roteiro ${routeId || "selecionado"}`}
+            />
+            <button
+              type="button"
+              onClick={toggleMapExploration}
+              className="absolute right-2 top-2 z-[20] min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--surface)]/95 px-3 text-[13px] leading-[18px] font-semibold text-[var(--text)] shadow-sm"
+              aria-pressed={mapExploreEnabled}
+            >
+              {mapExploreEnabled ? "Travar mapa" : "Explorar mapa"}
+            </button>
+          </div>
           {mapUnavailable && (
             <p className="rounded-xl bg-[var(--surface-alt)] p-3 text-[13px] leading-[18px] text-[var(--text-muted)]" role="status">
               O mapa está indisponível offline ou a biblioteca não carregou. O acompanhamento continua em modo aproximado.
@@ -728,6 +762,7 @@
       { id: "Dúvida sobre a coleta", icon: "help" },
       { id: "Reclamação: o caminhão não passou", icon: "truck" },
       { id: "Denúncia de descarte irregular", icon: "alert" },
+      { id: "Agendamento de poda e recolhimento de material verde", icon: "calendar" },
       { id: "Solicitar coleta ou ecoponto", icon: "recycle" },
       { id: "Sugestão ou elogio", icon: "star" },
       { id: "Outro assunto", icon: "sms" },
@@ -858,11 +893,15 @@
         : "Tarde, das 15h às 23h45";
     }
 
-    function formatCadastroSummary(roteiro) {
+    function formatCadastroSummary(roteiro, bairroId) {
       if (!roteiro) return "";
       const dias = formatDaysLong(roteiro.diasLixoComum).toLowerCase();
       const turno = roteiro.faixa === "manhã" ? "de manhã" : "à tarde";
-      return `Lixo comum: ${dias}, ${turno}`;
+      const selective = getSeletivaForSelection(bairroId, roteiro.id);
+      const selectiveDays = [...new Set(selective.flatMap((r) => r.dias))];
+      return selective.length
+        ? `Lixo comum: ${dias}, ${turno} · Seletiva: ${formatDaysLong(selectiveDays).toLowerCase()}, das ${selective[0].horario}`
+        : `Lixo comum: ${dias}, ${turno}`;
     }
 
     function formatLocaisNatural(locais) {
@@ -1082,11 +1121,7 @@
           </p>
 
           <p className="text-[13px] leading-[18px] text-[var(--text-muted)]">
-            Projeto desenvolvido por Luciane Grosskopf Zorek, estudante do Jovem Programador, SENAC-SC
-          </p>
-
-          <p className="text-[13px] leading-[18px] text-[var(--text-muted)]">
-            Time Canoinhas 51: Marcelo, Nicolas, Ronald, Luciane
+            Projeto educacional · Jovem Programador · SENAC-SC
           </p>
 
           <p className="text-[13px] leading-[18px] text-[var(--text-muted)]">
@@ -1103,7 +1138,7 @@
             <button
               type="button"
               onClick={onOpenSecretaria}
-              className="text-[var(--brand)] underline underline-offset-2 font-medium cursor-pointer min-h-[36px] px-1"
+              className="text-[var(--brand)] underline underline-offset-2 font-medium cursor-pointer min-h-[44px] inline-flex items-center px-1"
             >
               Atendimento da Secretaria do Meio Ambiente
             </button>
@@ -1370,15 +1405,6 @@
             <svg {...props}>
               <rect x="2" y="6" width="20" height="12" rx="4" />
               <path d="M6 12h4M8 10v4M15 11h.01M18 13h.01" />
-            </svg>
-          );
-        case "qr":
-          return (
-            <svg {...props}>
-              <rect x="3" y="3" width="7" height="7" rx="1" />
-              <rect x="14" y="3" width="7" height="7" rx="1" />
-              <rect x="3" y="14" width="7" height="7" rx="1" />
-              <path d="M14 14h3v3h-3zM17 17h4v4M14 21h3" />
             </svg>
           );
         case "sun":
@@ -1692,8 +1718,10 @@
       const selectedBairro = BAIRROS.find((b) => b.id === selectedBairroId) || null;
       const selectedRoteiro = ROTEIROS.find((r) => r.id === selectedRouteId) || null;
 
+      const normalizedQuery = normalizeSearch(searchQuery.trim());
       const filteredBairros = BAIRROS.filter((b) =>
-        normalizeSearch(b.name).includes(normalizeSearch(searchQuery))
+        [b.name, ...(b.searchAliases || "").split(/[;,]/)]
+          .some((label) => normalizeSearch(label).includes(normalizedQuery))
       );
 
       if (selectedBairro && selectedRoteiro) {
@@ -1718,7 +1746,7 @@
                 )}
                 {showSummaryLine && (
                   <p className="text-[16px] leading-[24px] font-semibold text-[var(--brand-text)] pt-1">
-                    {formatCadastroSummary(selectedRoteiro)}
+                    {formatCadastroSummary(selectedRoteiro, selectedBairro.id)}
                   </p>
                 )}
               </div>
@@ -1911,9 +1939,12 @@
       );
     }
 
-    function CollectionResultCards({ roteiro, bairroId }) {
+    function CollectionResultCards({ roteiro, bairroId, seletivaRouteId = "" }) {
       if (!roteiro) return null;
-      const seletivaRoutes = getSeletivaForSelection(bairroId, roteiro.id);
+      const availableSeletivaRoutes = getSeletivaForSelection(bairroId, roteiro.id);
+      const seletivaRoutes = seletivaRouteId
+        ? availableSeletivaRoutes.filter((r) => r.id === seletivaRouteId)
+        : availableSeletivaRoutes;
       const seletivaDays = [...new Set(seletivaRoutes.flatMap((r) => r.dias))];
       return (
         <div className="space-y-4">
@@ -1925,7 +1956,7 @@
           <div className="rounded-2xl p-5 border border-[var(--brand)] bg-[var(--brand-soft)] space-y-2 transition-colors">
             <div className="flex items-center gap-2 text-[var(--brand-text)]"><Icon name="recycle" className="w-5 h-5 shrink-0" /><p className="text-[16px] leading-[24px] font-semibold">Coleta seletiva</p></div>
             {seletivaRoutes.length > 0 ? (
-              <><p className="text-[16px] leading-[24px] font-semibold text-[var(--text)]">{formatDaysLong(seletivaDays)}</p><p className={CAPTION_CLS}>Das 5h às 18h · Papel, plástico, vidro e metal limpos</p>{seletivaRoutes.map((sr) => <p key={sr.id} className={CAPTION_CLS}>{formatDaysLong(sr.dias)}: {sr.locais.join(", ")}</p>)}</>
+              <><p className="text-[16px] leading-[24px] font-semibold text-[var(--text)]">{formatDaysLong(seletivaDays)}</p><p className={CAPTION_CLS}>Das 5h às 18h · Papel, plástico, vidro e metal limpos</p>{seletivaRoutes.map((sr) => <p key={sr.id} className={CAPTION_CLS}>Roteiro {sr.id} · {formatDaysLong(sr.dias)} · {sr.horario}: {sr.locais.join(", ")}</p>)}</>
             ) : <p className={CAPTION_CLS}>Papel, plástico, vidro e metal limpos</p>}
           </div>
         </div>
@@ -1982,8 +2013,6 @@
       const [loginTarget, setLoginTarget] = useState("motorista");
       const [loginEmail, setLoginEmail] = useState("");
       const [loginPass, setLoginPass] = useState("");
-      const [showQrModal, setShowQrModal] = useState(false);
-
       const [diasTab, setDiasTab] = useState("bairro");
       const [diasSearch, setDiasSearch] = useState("");
       const [diasBairroId, setDiasBairroId] = useState("");
@@ -2014,6 +2043,7 @@
       const [selectedRouteId, setSelectedRouteId] = useState("rota-manha");
       const [selectedStopRouteId, setSelectedStopRouteId] = useState("001");
       const [driverView, setDriverView] = useState("roteiros");
+      const [showDriverRouteGrid, setShowDriverRouteGrid] = useState(false);
       const [driverNotifPreview, setDriverNotifPreview] = useState(null);
       const [liveTracking, setLiveTracking] = useState(() => readLocalLiveTracking());
       const [driverUseGps, setDriverUseGps] = useState(false);
@@ -2097,6 +2127,13 @@
       const [atendChannel, setAtendChannel] = useState("WhatsApp");
       const [atendContact, setAtendContact] = useState("");
       const [atendLgpd, setAtendLgpd] = useState(false);
+      const [atendScheduledDate, setAtendScheduledDate] = useState("");
+      const [atendScheduledPeriod, setAtendScheduledPeriod] = useState("");
+      const [atendGreenConfirmations, setAtendGreenConfirmations] = useState({
+        propertyPermission: false,
+        placement: false,
+        materialOnly: false,
+      });
       const [lastCreatedProtocolId, setLastCreatedProtocolId] = useState("");
       const [lookupQuery, setLookupQuery] = useState("");
       const [activeTrackProtocolId, setActiveTrackProtocolId] = useState("RM-2026-000121");
@@ -2144,6 +2181,9 @@
         setAtendChannel("WhatsApp");
         setAtendContact("");
         setAtendLgpd(false);
+        setAtendScheduledDate("");
+        setAtendScheduledPeriod("");
+        setAtendGreenConfirmations({ propertyPermission: false, placement: false, materialOnly: false });
         setRole("morador");
         setResidentScreen("atendimento");
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2163,12 +2203,18 @@
         e.preventDefault();
         const chosenBairro = BAIRROS.find((b) => b.id === atendBairroId);
         const isAnonAllowed = atendType === "Denúncia de descarte irregular" && atendAnonymous;
+        const isGreenWasteRequest = atendType === "Agendamento de poda e recolhimento de material verde";
+        const greenConfirmationsAccepted = Object.values(atendGreenConfirmations).every(Boolean);
+        const contactValue = atendContact.trim();
+        const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactValue);
+        const validPhone = contactValue.replace(/\D/g, "").length >= 10;
         if (!atendType || !chosenBairro || !atendRouteId || !atendStreet.trim() || !atendDesc.trim() || !atendLgpd) {
           return;
         }
+        if (isGreenWasteRequest && (!atendScheduledDate || !atendScheduledPeriod || !greenConfirmationsAccepted)) return;
         if (!isAnonAllowed) {
           if (!atendName.trim()) return;
-          if (atendChannel !== "Notificação no app" && !atendContact.trim()) return;
+          if (atendChannel === "E-mail" ? !validEmail : atendChannel === "Notificação no app" ? !(validEmail || validPhone) : !validPhone) return;
         }
 
         const now = new Date();
@@ -2187,6 +2233,9 @@
           street: atendStreet.trim(),
           description: atendDesc.trim(),
           hasPhoto: atendPhoto,
+          scheduledDate: isGreenWasteRequest ? atendScheduledDate : "",
+          scheduledPeriod: isGreenWasteRequest ? atendScheduledPeriod : "",
+          greenWasteConfirmations: isGreenWasteRequest ? { ...atendGreenConfirmations } : null,
           anonymous: isAnonAllowed,
           requesterName: isAnonAllowed ? "Anônimo" : atendName.trim(),
           channel: isAnonAllowed ? "Sem resposta" : atendChannel,
@@ -2280,16 +2329,6 @@
         setResidentScreen("cadastro");
       };
 
-      const openCadastroFromQr = (routeId) => {
-        const matchingBairro = BAIRROS.find((b) => b.routeIds.includes(routeId)) || BAIRROS[0];
-        setCadBairroId(matchingBairro.id);
-        setCadRouteId(routeId);
-        setCadSearch("");
-        setRole("morador");
-        setResidentScreen("cadastro");
-        setShowQrModal(false);
-      };
-
       const handleConfirmCadastro = (e) => {
         e.preventDefault();
         const chosenBairro = BAIRROS.find((b) => b.id === cadBairroId);
@@ -2337,7 +2376,7 @@
             Object.entries(bairro.seletivaByRoute || {}).forEach(([comumId, ids]) => ids.forEach((selId) => {
               if (seen.has(selId)) return;
               const sr = ROTEIROS_SELETIVA.find((item) => item.id === selId);
-              if (sr?.dias.includes(dayFilterWeekday)) { seen.add(selId); list.push({ key: `${bairro.id}-sel-${sr.id}`, bairroId: bairro.id, bairroName: bairro.name, routeId: comumId, subtitle: `Das ${sr.horario}`, locais: sr.locais, showLocais: true }); }
+              if (sr?.dias.includes(dayFilterWeekday)) { seen.add(selId); list.push({ key: `${bairro.id}-sel-${sr.id}`, bairroId: bairro.id, bairroName: bairro.name, routeId: comumId, seletivaRouteId: sr.id, subtitle: `Roteiro ${sr.id} · ${sr.horario}`, locais: sr.locais, showLocais: true }); }
             }));
           });
         }
@@ -2440,6 +2479,11 @@
         currentDriverRoute.stops[0];
       const activeRoteiroInfo = getAnyRoteiroInfo(activeStop?.routeId) || ROTEIROS[0];
       const isDriverSeletiva = currentDriverRoute.collectionType === "coleta seletiva";
+      const activeStopStatus = activeStop?.status === "em_andamento"
+        ? { label: "Em andamento", background: "var(--progress-bg)", color: "var(--progress-text)" }
+        : activeStop?.status === "concluido"
+        ? { label: "Concluído", background: "var(--brand-soft)", color: "var(--brand-text)" }
+        : { label: "Pendente", background: "var(--surface-alt)", color: "var(--text-muted)" };
 
       const startRouteSimulation = (routeId, routePath, collectionType, locais) => {
         stopTrackingWatchers();
@@ -2627,6 +2671,9 @@
 
       const dayResultBairro = dayPickedResult ? BAIRROS.find((b) => b.id === dayPickedResult.bairroId) : null;
       const dayResultRoteiro = dayPickedResult ? ROTEIROS.find((r) => r.id === dayPickedResult.routeId) : null;
+      const dayResultSeletiva = dayPickedResult
+        ? ROTEIROS_SELETIVA.find((r) => r.id === dayPickedResult.seletivaRouteId) || null
+        : null;
       const dayResultHasMultiple = Boolean(dayResultBairro && dayResultBairro.routeIds.length > 1 && AREA_SHAPES[dayResultBairro.id]);
       const dayResultArea = dayResultHasMultiple && dayResultRoteiro ? AREA_SHAPES[dayResultBairro.id]?.areas[dayResultRoteiro.id] : null;
 
@@ -2658,13 +2705,25 @@
       const selectedManagerProtocol =
         protocols.find((p) => p.id === selectedManagerProtocolId) || filteredManagerProtocols[0] || null;
 
-      const canGoAtendStep3 =
-        Boolean(atendBairroId && atendRouteId && atendStreet.trim() && atendDesc.trim());
+      const isGreenWasteRequest = atendType === "Agendamento de poda e recolhimento de material verde";
+      const todayIsoDate = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      const canGoAtendStep3 = Boolean(
+        atendBairroId && atendRouteId && atendStreet.trim() && atendDesc.trim() &&
+        (!isGreenWasteRequest || (atendScheduledDate && atendScheduledPeriod))
+      );
       const isAtendAnon = atendType === "Denúncia de descarte irregular" && atendAnonymous;
       const canSubmitAtendimento =
         canGoAtendStep3 &&
         atendLgpd &&
-        (isAtendAnon || (Boolean(atendName.trim()) && (atendChannel === "Notificação no app" || Boolean(atendContact.trim()))));
+        (isAtendAnon || (
+          Boolean(atendName.trim()) &&
+          (atendChannel === "E-mail"
+            ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(atendContact.trim())
+            : atendChannel === "Notificação no app"
+            ? /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(atendContact.trim()) || atendContact.replace(/\D/g, "").length >= 10
+            : atendContact.replace(/\D/g, "").length >= 10)
+        )) &&
+        (!isGreenWasteRequest || Object.values(atendGreenConfirmations).every(Boolean));
 
       const isResidentBottomNavVisible = role === "morador";
       const screenKey = `${role}-${residentScreen}-${atendStep}-${restrictedScreen}-${gameFinished}`;
@@ -2690,16 +2749,6 @@
                 </button>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setShowQrModal(true)}
-                    aria-label="Atalho para quem tem o cartaz do bairro"
-                    title="Atalho para quem tem o cartaz do bairro"
-                    className="w-11 h-11 rounded-2xl border border-[var(--border)] bg-[var(--surface)] hover:bg-[var(--surface-hover)] flex items-center justify-center text-[var(--text)] cursor-pointer transition-colors"
-                  >
-                    <Icon name="qr" className="w-5 h-5" />
-                  </button>
-
                   <button
                     type="button"
                     onClick={toggleTheme}
@@ -2744,22 +2793,39 @@
             >
               <div key={screenKey} className="screen-transition">
                 {role === "morador" && residentScreen === "inicio" && (
-                  <div className="space-y-6">
-                    <div className="py-1">
-                      <OfficialLogo sizeClass="h-[180px]" centered negativeMargin="-my-2" />
+                  <div className="space-y-3">
+                    {liveTracking && liveTracking.active && (
+                      <section className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--brand)] bg-[var(--brand-soft)] p-4">
+                        <div className="min-w-0">
+                          <p className="text-[16px] leading-[22px] font-semibold text-[var(--brand-text)]">
+                            Caminhão em rota agora — Roteiro {liveTracking.routeId}
+                          </p>
+                          <p className={CAPTION_CLS}>{liveTracking.locais}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setResidentScreen("avisos")}
+                          className="min-h-[44px] shrink-0 rounded-xl bg-[var(--brand)] px-3 text-[13px] leading-[18px] font-semibold text-[var(--brand-on)]"
+                        >
+                          Acompanhar no mapa
+                        </button>
+                      </section>
+                    )}
+                    <div>
+                      <OfficialLogo sizeClass="h-[112px]" centered />
                     </div>
 
-                    <section className={CARD_CLS}>
-                      <div className="space-y-4">
+                    <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors">
+                      <div className="space-y-3">
                         <h1 className={TITLE_CLS}>Coleta de lixo em Canoinhas/SC</h1>
-                        <p className={TEXT_CLS}>
-                          A coleta tem dias certos, mas passa dentro de uma faixa de horário. Cadastre-se para receber um aviso assim que o caminhão começar a passar no seu bairro.
+                        <p className="text-[14px] leading-[20px] text-[var(--text)]">
+                          Consulte os dias da coleta e receba um aviso quando o caminhão iniciar a rota no seu bairro.
                         </p>
                       </div>
                     </section>
 
-                    <section className={CARD_CLS}>
-                      <div className="space-y-4">
+                    <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors">
+                      <div className="space-y-2">
                         <button type="button" onClick={() => goToCadastroWithOptionalSelection()} className={BTN_PRIMARY}>
                           Quero receber avisos
                         </button>
@@ -2778,9 +2844,9 @@
                   <div className="space-y-6">
                     <h1 className={TITLE_CLS}>Dias de coleta</h1>
 
-                    <section className="bg-[var(--warn-bg)] border border-[var(--warn-border)] rounded-2xl p-5 transition-colors">
-                      <p className={TEXT_CLS}>
-                        O caminhão passa dentro de uma faixa de horário. Você será avisado quando ele começar a passar no seu bairro.
+                    <section className="bg-[var(--warn-bg)] border border-[var(--warn-border)] rounded-2xl p-4 transition-colors">
+                      <p className="text-[14px] leading-[20px] text-[var(--text)]">
+                        O horário é uma faixa. Você recebe um aviso quando o caminhão começar a passar.
                       </p>
                     </section>
 
@@ -2874,7 +2940,7 @@
 
                                 <button
                                   type="button"
-                                  onClick={() => { setDayFilterType("seletiva"); if (dayFilterWeekday === "Sáb") setDayFilterWeekday("Seg"); }}
+                                  onClick={() => setDayFilterType("seletiva")}
                                   className={`min-h-[52px] px-3 rounded-2xl border text-[16px] leading-[22px] font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
                                     dayFilterType === "seletiva"
                                       ? "border-[var(--brand)] bg-[var(--brand-soft)] text-[var(--brand-text)]"
@@ -2895,7 +2961,9 @@
                                       type="button"
                                       onClick={() => setDayFilterWeekday(day)}
                                       className={`w-12 h-12 rounded-full border text-[13px] leading-[18px] font-semibold flex items-center justify-center cursor-pointer transition-colors ${
-                                        active
+                                        dayFilterType === "seletiva" && day === "Sáb"
+                                          ? "border-[var(--border)] bg-[var(--surface-alt)] text-[var(--text-muted)] opacity-50"
+                                          : active
                                           ? dayFilterType === "comum"
                                             ? "border-[var(--common-solid)] bg-[var(--common-solid)] text-[var(--common-on)]"
                                             : "border-[var(--brand)] bg-[var(--brand)] text-[var(--brand-on)]"
@@ -2908,21 +2976,21 @@
                                 })}
                               </div>
 
-                              {dayFilterType === "seletiva" ? (
+                              {dayFilterType === "seletiva" && dayFilterWeekday === "Sáb" ? (
                                 <div className="rounded-2xl p-5 border border-[var(--brand)] bg-[var(--brand-soft)] text-center space-y-2">
                                   <p className="text-[16px] leading-[24px] font-semibold text-[var(--brand-text)]">
                                     Não há coleta seletiva aos sábados.
                                   </p>
                                   <p className={CAPTION_CLS}>
-                                    Veja os bairros disponíveis na busca.
+                                    Selecione um dia entre segunda e sexta para ver os bairros.
                                   </p>
                                 </div>
                               ) : (
                                 <div className="space-y-2">
                                   <p className={CAPTION_CLS}>
-                                    Bairros com coleta de lixo comum ({DAY_PLURAL_MAP[dayFilterWeekday]?.toLowerCase()}):
+                                    Bairros com {dayFilterType === "seletiva" ? "coleta seletiva" : "coleta de lixo comum"} ({DAY_PLURAL_MAP[dayFilterWeekday]?.toLowerCase()}):
                                   </p>
-                                  {dayMatchingEntries.map((entry) => (
+                                  {dayMatchingEntries.length > 0 ? dayMatchingEntries.map((entry) => (
                                     <button
                                       key={entry.key}
                                       type="button"
@@ -2930,6 +2998,7 @@
                                         setDayPickedResult({
                                           bairroId: entry.bairroId,
                                           routeId: entry.routeId,
+                                          seletivaRouteId: entry.seletivaRouteId || "",
                                         })
                                       }
                                       className="w-full min-h-[52px] p-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-alt)] hover:border-[var(--brand)] hover:bg-[var(--brand-soft)] text-left space-y-1 cursor-pointer transition-colors"
@@ -2937,12 +3006,12 @@
                                       <p className="text-[16px] leading-[24px] font-semibold text-[var(--text)]">
                                         {entry.bairroName}
                                       </p>
-                                      {entry.hasMultipleInBairro && (
+                                      {entry.showLocais && (
                                         <p className={CAPTION_CLS}>{entry.locais.join(", ")}</p>
                                       )}
-                                      <p className={CAPTION_CLS}>{formatFaixaLabel(entry.faixa)}</p>
+                                      <p className={CAPTION_CLS}>{entry.subtitle}</p>
                                     </button>
-                                  ))}
+                                  )) : <p className={CAPTION_CLS}>Nenhum bairro encontrado para este dia.</p>}
                                 </div>
                               )}
                             </div>
@@ -2957,6 +3026,11 @@
                                     <p className={TITLE_CLS}>{dayResultBairro?.name}</p>
                                     {dayResultRoteiro && (
                                       <p className={CAPTION_CLS}>{formatLocaisNatural(dayResultRoteiro.locais)}</p>
+                                    )}
+                                    {dayResultSeletiva && (
+                                      <p className="text-[13px] leading-[18px] font-semibold text-[var(--brand-text)]">
+                                        Coleta seletiva · Roteiro {dayResultSeletiva.id} · {formatDaysLong(dayResultSeletiva.dias)} · {dayResultSeletiva.horario}
+                                      </p>
                                     )}
                                     {dayResultArea && (
                                       <p className="text-[13px] leading-[18px] font-semibold text-[var(--brand-text)] pt-1">
@@ -2983,7 +3057,7 @@
                                   />
                                 )}
 
-                                <CollectionResultCards roteiro={dayResultRoteiro} bairroId={dayResultBairro?.id} />
+                                <CollectionResultCards roteiro={dayResultRoteiro} bairroId={dayResultBairro?.id} seletivaRouteId={dayPickedResult.seletivaRouteId} />
                               </div>
                             </section>
 
@@ -3278,17 +3352,48 @@
 
                     <section className="space-y-4">
                       <button type="button" onClick={() => setResidentScreen("dias")} className={BTN_PRIMARY}>Ver dias de coleta</button>
+                      <button type="button" onClick={() => setResidentScreen("mural_moeda_verde")} className={BTN_SECONDARY}>
+                        <Icon name="recycle" className="h-5 w-5" />
+                        Mural do Programa Moeda Verde
+                      </button>
                       <p className={`text-center ${CAPTION_CLS}`}>
                         Não recebeu o aviso ou o caminhão não passou?{" "}
                         <button
                           type="button"
                           onClick={openAtendimento}
-                          className="text-[var(--brand-text)] underline underline-offset-2 font-semibold cursor-pointer"
+                          className="min-h-[44px] inline-flex items-center px-1 text-[var(--brand-text)] underline underline-offset-2 font-semibold cursor-pointer"
                         >
                           Fale com a Secretaria.
                         </button>
                       </p>
                     </section>
+                  </div>
+                )}
+
+                {role === "morador" && residentScreen === "mural_moeda_verde" && (
+                  <div className="space-y-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className={CAPTION_CLS}>Recicla-me · Canoinhas/SC</p>
+                        <h1 className={TITLE_CLS}>Programa Moeda Verde</h1>
+                      </div>
+                      <span className="rounded-xl bg-[var(--brand-soft)] px-3 py-1 text-[13px] leading-[18px] font-semibold text-[var(--brand-text)]">Mural</span>
+                    </div>
+                    <section className="rounded-2xl border border-[var(--brand)] bg-[var(--brand-soft)] p-5 space-y-2">
+                      <p className="text-[16px] leading-[24px] font-semibold text-[var(--brand-text)]">Informação e participação</p>
+                      <p className={TEXT_CLS}>Este espaço reúne comunicados, calendário e orientações do Programa Moeda Verde. Consulte as publicações oficiais da Prefeitura para confirmar datas, locais e regras de participação.</p>
+                    </section>
+                    <article className={CARD_CLS}>
+                      <div className="space-y-2">
+                        <span className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-alt)] px-2 py-1 text-[13px] leading-[18px] font-semibold text-[var(--text-muted)]">Orientação</span>
+                        <h2 className="text-[18px] leading-[24px] font-semibold text-[var(--text)]">Prepare os recicláveis</h2>
+                        <p className={TEXT_CLS}>Separe os materiais recicláveis limpos e secos. As próximas ações e orientações locais serão divulgadas neste mural quando houver informações oficiais cadastradas.</p>
+                      </div>
+                    </article>
+                    <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface-alt)] p-4">
+                      <p className={CAPTION_CLS}>Mural demonstrativo do protótipo. Não há calendário de ações conectado nesta versão.</p>
+                    </section>
+                    <button type="button" onClick={() => setResidentScreen("avisos")} className={BTN_PRIMARY}>Voltar aos avisos</button>
                   </div>
                 )}
 
@@ -3334,6 +3439,9 @@
                                     type="button"
                                     onClick={() => {
                                       setAtendType(item.id);
+                                      setAtendScheduledDate("");
+                                      setAtendScheduledPeriod("");
+                                      setAtendGreenConfirmations({ propertyPermission: false, placement: false, materialOnly: false });
                                       if (item.id !== "Denúncia de descarte irregular") {
                                         setAtendAnonymous(false);
                                       }
@@ -3441,6 +3549,41 @@
                               />
                             </div>
 
+                            {isGreenWasteRequest && (
+                              <div className="space-y-4 rounded-2xl border border-[var(--brand)] bg-[var(--brand-soft)] p-4">
+                                <div>
+                                  <p className={`font-semibold ${TEXT_CLS}`}>Preferência para o agendamento</p>
+                                  <p className={CAPTION_CLS}>A data e o turno são uma preferência para análise da Secretaria.</p>
+                                </div>
+                                <div>
+                                  <label htmlFor="green-waste-date" className={`mb-2 block font-medium ${TEXT_CLS}`}>Data preferida</label>
+                                  <input
+                                    id="green-waste-date"
+                                    type="date"
+                                    min={todayIsoDate}
+                                    required
+                                    value={atendScheduledDate}
+                                    onChange={(e) => setAtendScheduledDate(e.target.value)}
+                                    className={INPUT_CLS}
+                                  />
+                                </div>
+                                <div>
+                                  <label htmlFor="green-waste-period" className={`mb-2 block font-medium ${TEXT_CLS}`}>Turno preferido</label>
+                                  <select
+                                    id="green-waste-period"
+                                    required
+                                    value={atendScheduledPeriod}
+                                    onChange={(e) => setAtendScheduledPeriod(e.target.value)}
+                                    className={INPUT_CLS}
+                                  >
+                                    <option value="">Selecione um turno</option>
+                                    <option value="Manhã">Manhã</option>
+                                    <option value="Tarde">Tarde</option>
+                                  </select>
+                                </div>
+                              </div>
+                            )}
+
                             <button
                               type="button"
                               onClick={() => setAtendPhoto((p) => !p)}
@@ -3483,6 +3626,26 @@
 
                     {atendStep === 3 && (
                       <form onSubmit={handleSubmitAtendimento} className="space-y-6">
+                        {isGreenWasteRequest && (
+                          <section className="space-y-3 rounded-2xl border border-[var(--brand)] bg-[var(--brand-soft)] p-4">
+                            <p className={`font-semibold ${TEXT_CLS}`}>Confirme os três itens para enviar</p>
+                            {[
+                              ["propertyPermission", "Tenho autorização do proprietário ou responsável pelo imóvel para solicitar o serviço."],
+                              ["placement", "Colocarei o material no local indicado pela Secretaria, sem bloquear calçada, rua ou acesso."],
+                              ["materialOnly", "O material será somente poda e resíduos vegetais, sem entulho ou lixo misturado."],
+                            ].map(([key, label]) => (
+                              <label key={key} className="flex min-h-[48px] items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
+                                <input
+                                  type="checkbox"
+                                  checked={atendGreenConfirmations[key]}
+                                  onChange={(e) => setAtendGreenConfirmations((prev) => ({ ...prev, [key]: e.target.checked }))}
+                                  className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--brand)]"
+                                />
+                                <span className={CAPTION_CLS}>{label}</span>
+                              </label>
+                            ))}
+                          </section>
+                        )}
                         <section className={CARD_CLS}>
                           <div className="space-y-4">
                             <p className={`font-semibold ${TEXT_CLS}`}>Como podemos responder?</p>
@@ -3499,6 +3662,12 @@
                                   Prefiro não me identificar
                                 </span>
                               </label>
+                            )}
+
+                            {atendType === "Reclamação: o caminhão não passou" && (
+                              <div className="rounded-2xl border border-[var(--warn-border)] bg-[var(--warn-bg)] p-4">
+                                <p className={TEXT_CLS}>Para registrar uma reclamação, informe seu nome e um telefone ou e-mail válido para que a Secretaria possa retornar. Reclamações anônimas não são aceitas.</p>
+                              </div>
                             )}
 
                             {isAtendAnon ? (
@@ -3556,28 +3725,23 @@
                                   </div>
                                 </div>
 
-                                {atendChannel === "Notificação no app" ? (
-                                  <div className="rounded-2xl p-4 border border-[var(--brand)] bg-[var(--brand-soft)]">
-                                    <p className={TEXT_CLS}>
-                                      Você poderá acompanhar a resposta da Secretaria direto aqui pelo aplicativo.
-                                    </p>
-                                  </div>
-                                ) : (
+                                {(
                                   <div>
                                     <label htmlFor="atend-contato" className={`block mb-2 font-medium ${TEXT_CLS}`}>
-                                      {atendChannel === "E-mail" ? "Seu e-mail" : `Número para ${atendChannel}`}
+                                      {atendChannel === "E-mail" ? "Seu e-mail válido" : atendChannel === "Notificação no app" ? "Telefone ou e-mail para contato" : `Número válido para ${atendChannel}`}
                                     </label>
                                     <input
                                       id="atend-contato"
-                                      type={atendChannel === "E-mail" ? "email" : "tel"}
-                                      inputMode={atendChannel === "E-mail" ? "email" : "tel"}
+                                      type={atendChannel === "E-mail" ? "email" : "text"}
+                                      inputMode={atendChannel === "E-mail" ? "email" : "text"}
                                       autoComplete={atendChannel === "E-mail" ? "email" : "tel"}
                                       required
-                                      placeholder={atendChannel === "E-mail" ? "maria@email.com" : "(47) 99999-0000"}
+                                      placeholder={atendChannel === "E-mail" ? "maria@email.com" : atendChannel === "Notificação no app" ? "(47) 99999-0000 ou maria@email.com" : "(47) 99999-0000"}
                                       value={atendContact}
                                       onChange={(e) => setAtendContact(e.target.value)}
                                       className={INPUT_CLS}
                                     />
+                                    <p className={`mt-2 ${CAPTION_CLS}`}>Obrigatório para receber retorno, mesmo escolhendo acompanhamento pelo app.</p>
                                   </div>
                                 )}
                               </>
@@ -3658,6 +3822,11 @@
                           <p className={CAPTION_CLS}>
                             <strong>Tipo:</strong> {lastCreatedProtocol.type}
                           </p>
+                          {lastCreatedProtocol.scheduledDate && (
+                            <p className={CAPTION_CLS}>
+                              <strong>Preferência de agendamento:</strong> {new Date(`${lastCreatedProtocol.scheduledDate}T00:00:00`).toLocaleDateString("pt-BR")} · {lastCreatedProtocol.scheduledPeriod}
+                            </p>
+                          )}
                           <p className={CAPTION_CLS}>
                             <strong>Bairro:</strong> {lastCreatedProtocol.bairroName}
                           </p>
@@ -4074,10 +4243,9 @@
                 )}
 
                 {role === "motorista" && (
-                  <div className="space-y-6">
-                    <h1 className={TITLE_CLS}>Painel do motorista</h1>
-                    <section className={CARD_CLS}>
-                      <div className="space-y-4">
+                  <div className="space-y-4">
+                    <section className={`${CARD_CLS} !p-4`}>
+                      <div className="space-y-3">
                         <div>
                           <label htmlFor="rota-dia" className={`block mb-2 ${CAPTION_CLS}`}>Rota do dia</label>
                           <select
@@ -4121,6 +4289,60 @@
                             Mapa da rota
                           </button>
                         </div>
+                      </div>
+                    </section>
+
+                    <section className={`${CARD_CLS} !p-4`}>
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className={CAPTION_CLS}>Parada atual</p>
+                            <h2 className="text-[20px] leading-[26px] font-semibold text-[var(--text)]">
+                              Roteiro {activeStop?.routeId || "—"}
+                            </h2>
+                          </div>
+                          <span
+                            className="shrink-0 rounded-xl px-3 py-1 text-[13px] leading-[18px] font-semibold"
+                            style={{ backgroundColor: activeStopStatus.background, color: activeStopStatus.color }}
+                          >
+                            {activeStopStatus.label}
+                          </span>
+                        </div>
+                        <p className={CAPTION_CLS}>
+                          {activeRoteiroInfo.locais.join(", ")} · {isDriverSeletiva
+                            ? `${activeRoteiroInfo.horario} · ${activeRoteiroInfo.dias.join(", ")}`
+                            : `${formatDaysLong(activeRoteiroInfo.diasLixoComum)} · ${formatFaixaLabel(activeRoteiroInfo.faixa)}`}
+                        </p>
+                        {activeStop?.status === "pendente" && (
+                          <label className="flex min-h-[44px] items-center gap-3 rounded-xl bg-[var(--surface-alt)] px-3 py-2 text-[14px] leading-[20px] text-[var(--text)]">
+                            <input
+                              type="checkbox"
+                              checked={driverUseGps}
+                              onChange={(event) => setDriverUseGps(event.target.checked)}
+                              className="h-5 w-5 shrink-0 accent-[var(--brand)]"
+                            />
+                            <span>Usar GPS real do dispositivo</span>
+                          </label>
+                        )}
+                        {activeStop?.status === "pendente" && (
+                          <button type="button" onClick={handleStartCollection} className={`${BTN_PRIMARY} min-h-[56px]`}>
+                            Iniciar coleta
+                          </button>
+                        )}
+                        {activeStop?.status === "em_andamento" && (
+                          <button
+                            type="button"
+                            onClick={handleFinishCollection}
+                            className="w-full min-h-[56px] rounded-2xl bg-[var(--text)] px-6 py-4 text-[16px] leading-[24px] font-semibold text-[var(--bg)] transition-opacity hover:opacity-90"
+                          >
+                            Finalizar coleta
+                          </button>
+                        )}
+                        {activeStop?.status === "concluido" && (
+                          <button type="button" disabled className={`${BTN_PRIMARY} min-h-[56px]`}>
+                            Roteiro concluído
+                          </button>
+                        )}
                       </div>
                     </section>
 
@@ -4187,13 +4409,27 @@
                     ) : (
                       <section className={CARD_CLS}>
                         <div className="space-y-4">
-                          <p className={CAPTION_CLS}>{isDriverSeletiva ? "Mapa simplificado – Coleta seletiva 101 a 110 (atual em verde)" : "Mapa simplificado – Lixo comum 001 a 010 (atual em verde)"}</p>
+                          <p className={CAPTION_CLS}>{isDriverSeletiva ? "Mapa da coleta seletiva · roteiros 101–110" : "Mapa da coleta comum · roteiros 001–010"}</p>
                           <LiveTruckMap
                             routeId={activeStop?.routeId}
                             trackingData={liveTracking?.active && String(liveTracking.routeId) === String(activeStop?.routeId) ? liveTracking : null}
+                            heightClass="h-[240px]"
                           />
-                          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-alt)] p-4">
-                            <svg viewBox="0 0 320 175" className="w-full h-auto" role="img" aria-label="Mapa dos 10 roteiros de Canoinhas">
+                          <button
+                            type="button"
+                            onClick={() => setShowDriverRouteGrid((shown) => !shown)}
+                            className="min-h-[40px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] leading-[18px] font-semibold text-[var(--text)]"
+                            aria-expanded={showDriverRouteGrid}
+                          >
+                            {showDriverRouteGrid ? "Ocultar grade dos roteiros" : "Ver grade dos roteiros"}
+                          </button>
+                          {showDriverRouteGrid && <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-alt)] p-4">
+                            <svg
+                              viewBox="0 0 320 175"
+                              className="w-full h-auto"
+                              role="img"
+                              aria-label={isDriverSeletiva ? "Mapa esquemático dos roteiros seletivos 101 a 110" : "Mapa esquemático dos roteiros comuns 001 a 010"}
+                            >
                               <path
                                 d="M16 48 H304 M16 122 H304 M64 16 V158 M128 16 V158 M192 16 V158 M256 16 V158"
                                 stroke="var(--map-road)"
@@ -4242,7 +4478,7 @@
                                 );
                               })}
                             </svg>
-                          </div>
+                          </div>}
                           {activeStop && (
                             <div className="space-y-1">
                               <p className={TEXT_CLS}>
@@ -4258,73 +4494,30 @@
                     )}
 
                     {driverNotifPreview && (
-                      <section key={driverNotifPreview.id} className={`${CARD_CLS} overflow-hidden`}>
-                        <div className="space-y-3">
-                          <p className={`font-semibold ${CAPTION_CLS}`}>
-                            Prévia: como o morador recebe
-                          </p>
-                          <div className="notif-slide-down rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-alt)] p-4 shadow-sm space-y-2 transition-colors">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <OfficialLogo sizeClass="h-[26px]" compact />
-                                <span className="text-[16px] leading-[22px] font-semibold text-[var(--text)]">
-                                  Recicla-me
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <span className={CAPTION_CLS}>{driverNotifPreview.time}</span>
-                                <span className="px-2 py-0.5 rounded-lg bg-[var(--brand-soft)] text-[var(--brand-text)] text-[13px] leading-[16px] font-semibold">
-                                  agora
-                                </span>
-                              </div>
-                            </div>
-                            <p className={TEXT_CLS}>
-                              {driverNotifPreview.text}
-                            </p>
-                          </div>
+                      <section key={driverNotifPreview.id} className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
+                        <div className="min-w-0">
+                          <p className={CAPTION_CLS}>Prévia do aviso · {driverNotifPreview.time}</p>
+                          <p className="text-[14px] leading-[20px] text-[var(--text)]">{driverNotifPreview.text}</p>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => setDriverNotifPreview(null)}
+                          aria-label="Fechar prévia do aviso"
+                          className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border border-[var(--border)] text-[24px] leading-none text-[var(--text)]"
+                        >
+                          ×
+                        </button>
                       </section>
                     )}
 
-                    <section className="space-y-4">
-                      {activeStop && activeStop.status === "pendente" && (
-                        <>
-                          <label className="flex items-start gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-[14px] leading-[20px] text-[var(--text)]">
-                            <input
-                              type="checkbox"
-                              checked={driverUseGps}
-                              onChange={(event) => setDriverUseGps(event.target.checked)}
-                              className="mt-0.5 h-5 w-5 accent-[var(--brand)]"
-                            />
-                            <span>
-                              Usar GPS real do dispositivo
-                              <span className="block text-[13px] leading-[18px] text-[var(--text-muted)]">A posição compartilhada será arredondada; sem GPS, será usada uma simulação.</span>
-                            </span>
-                          </label>
-                          <button type="button" onClick={handleStartCollection} className={BTN_PRIMARY}>
-                            Iniciar coleta (Roteiro {activeStop.routeId})
-                          </button>
-                        </>
-                      )}
-                      {activeStop && activeStop.status === "em_andamento" && (
-                        <button
-                          type="button"
-                          onClick={handleFinishCollection}
-                          className="w-full min-h-[52px] px-6 py-4 rounded-2xl bg-[var(--text)] text-[var(--bg)] text-[16px] leading-[24px] font-semibold transition-opacity hover:opacity-90 cursor-pointer"
-                        >
-                          Finalizar coleta (Roteiro {activeStop.routeId})
-                        </button>
-                      )}
-                      {activeStop && activeStop.status === "concluido" && (
-                        <button type="button" disabled className={BTN_PRIMARY}>Roteiro concluído</button>
-                      )}
+                    <section>
                       <button
                         type="button"
                         onClick={() => {
                           setRole("morador");
                           setResidentScreen("avisos");
                         }}
-                        className={BTN_SECONDARY}
+                        className={`${BTN_SECONDARY} min-h-[48px]`}
                       >
                         Testar tela Avisos do Morador
                       </button>
@@ -4416,7 +4609,15 @@
                                   return (
                                     <tr
                                       key={p.id}
+                                      tabIndex={0}
+                                      role="button"
                                       onClick={() => setSelectedManagerProtocolId(p.id)}
+                                      onKeyDown={(event) => {
+                                        if (event.key === "Enter" || event.key === " ") {
+                                          event.preventDefault();
+                                          setSelectedManagerProtocolId(p.id);
+                                        }
+                                      }}
                                       className={`border-b border-[var(--border)] last:border-0 cursor-pointer transition-colors ${
                                         isSelected ? "bg-[var(--surface-alt)]" : "hover:bg-[var(--surface-hover)]"
                                       }`}
@@ -4477,6 +4678,11 @@
                                 <strong>Data:</strong> {selectedManagerProtocol.date} às {selectedManagerProtocol.time}
                                 {selectedManagerProtocol.hasPhoto ? " · Foto anexada" : ""}
                               </p>
+                              {selectedManagerProtocol.scheduledDate && (
+                                <p className={CAPTION_CLS}>
+                                  <strong>Preferência de agendamento:</strong> {new Date(`${selectedManagerProtocol.scheduledDate}T00:00:00`).toLocaleDateString("pt-BR")} · {selectedManagerProtocol.scheduledPeriod}
+                                </p>
+                              )}
                               <p className={`pt-2 ${TEXT_CLS}`}>{selectedManagerProtocol.description}</p>
                             </div>
 
@@ -4685,39 +4891,6 @@
               </nav>
             )}
 
-            {showQrModal && (
-              <div
-                role="dialog"
-                aria-modal="true"
-                className="fixed inset-0 z-40 flex items-center justify-center p-4"
-                style={{ backgroundColor: "var(--overlay-bg)" }}
-              >
-                <div className="w-full max-w-[440px] max-h-[85vh] flex flex-col bg-[var(--surface)] rounded-2xl border border-[var(--border)] p-6 space-y-4">
-                  <h2 className={TITLE_CLS}>Atalho para quem tem o cartaz do bairro</h2>
-                  <p className={TEXT_CLS}>
-                    Escolha o roteiro indicado no cartaz da sua rua para ir direto ao cadastro:
-                  </p>
-                  <div className="space-y-2 overflow-y-auto pr-1">
-                    {ROTEIROS.map((r) => (
-                      <button
-                        key={r.id}
-                        type="button"
-                        onClick={() => openCadastroFromQr(r.id)}
-                        className="w-full min-h-[48px] p-4 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] hover:border-[var(--brand)] hover:bg-[var(--brand-soft)] text-left cursor-pointer transition-colors space-y-1"
-                      >
-                        <span className="block text-[16px] leading-[22px] font-semibold text-[var(--text)]">
-                          Roteiro {r.id} · {formatFaixaLabel(r.faixa)}
-                        </span>
-                        <span className={`block ${CAPTION_CLS}`}>
-                          {r.locais.join(", ")}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                  <button type="button" onClick={() => setShowQrModal(false)} className={BTN_SECONDARY}>Fechar</button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       );
