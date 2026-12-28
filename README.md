@@ -18,7 +18,9 @@ Esta versão do **Recicla-me** foi desenvolvida para concorrer ao **Prêmio INOV
 
 O projeto Recicla-me possui também outra versão, desenvolvida pela equipe **Mateadores do Código** (Canoinhas/SC), sob a liderança de **Luciane Grosskopf Zorek**, com **Nicolas**, **Marcelo** e **Ronald**. Essa versão conquistou o título de **vice-campeã no ranking estadual do Hackathon Jovem Programador 2026**.
 
-![Pódio do Hackathon Jovem Programador 2026, com a equipe Mateadores do Código em 2º lugar](ranking-hackathon-2026.png)
+![Pódio do Hackathon Jovem Programador 2026, com a equipe Mateadores do Código em 2º lugar](<img width="899" height="1599" alt="Campeões Hackaton 20261" src="https://github.com/user-attachments/assets/89a4cd6a-2994-4ba7-9501-9161d8f06255" />
+<img width="1201" height="1600" alt="Campeões Hackaton 2026" src="https://github.com/user-attachments/assets/bf4526e9-9b00-4525-8b05-103bafe4a295" />
+)
 
 ---
 
