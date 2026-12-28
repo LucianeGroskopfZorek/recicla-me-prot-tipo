@@ -8,10 +8,17 @@ Protótipo web clicável, *mobile-first*, desenvolvido para apoiar a coleta de l
 
 ## Vídeo do pitch
 
-
-
 https://github.com/user-attachments/assets/6fe2111b-32aa-49fc-8c88-fc892ece59ef
 
+---
+
+## Equipe e reconhecimento
+
+Esta versão do **Recicla-me** foi desenvolvida para concorrer ao **Prêmio INOVA**, pela equipe liderada por **Luciane Grosskopf Zorek**, com a participação de **Willian** e **Jhuan**.
+
+O projeto Recicla-me possui também outra versão, desenvolvida pela equipe **Mateadores do Código** (Canoinhas/SC), sob a liderança de **Luciane Grosskopf Zorek**, com **Nicolas**, **Marcelo** e **Ronald**. Essa versão conquistou o título de **vice-campeã no ranking estadual do Hackathon Jovem Programador 2026**.
+
+![Pódio do Hackathon Jovem Programador 2026, com a equipe Mateadores do Código em 2º lugar](ranking-hackathon-2026.png)
 
 ---
 
