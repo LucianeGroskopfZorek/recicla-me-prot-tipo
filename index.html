@@ -167,6 +167,50 @@
       }
     }
 
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-5px); }
+      40%, 80% { transform: translateX(5px); }
+    }
+
+    @keyframes pop-particle {
+      0% { opacity: 1; transform: translate(0, 0) scale(0.5); }
+      100% { opacity: 0; transform: translate(var(--particle-x), var(--particle-y)) scale(1.15); }
+    }
+
+    @keyframes conveyor-scroll {
+      from { background-position: 0 0; }
+      to { background-position: 28px 0; }
+    }
+
+    @keyframes itemDive {
+      0% { opacity: 1; transform: translate3d(var(--drag-x, 0), var(--drag-y, 0), 0) scale(1.08) rotate(var(--drag-rotate, 0deg)); }
+      55% { opacity: 1; transform: translate3d(0, 34px, 0) scale(0.72) rotate(8deg); }
+      100% { opacity: 0; transform: translate3d(0, 76px, 0) scale(0.08) rotate(18deg); }
+    }
+
+    @keyframes itemRecoil {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      35% { transform: translate3d(0, -10px, 0) scale(0.95) rotate(-5deg); }
+      70% { transform: translate3d(0, 4px, 0) scale(0.98) rotate(4deg); }
+    }
+
+    .game-shake { animation: shake 300ms ease-in-out; }
+    .game-particle { animation: pop-particle 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    .game-conveyor { animation: conveyor-scroll 900ms linear infinite; }
+    .game-item-dive { animation: itemDive 260ms cubic-bezier(0.3, 0.7, 0.2, 1) forwards; }
+    .game-item-recoil { animation: itemRecoil 260ms ease-out forwards; }
+    .game-stage {
+      background-image: linear-gradient(160deg, rgba(255,255,255,.82), rgba(226,232,240,.42)), repeating-linear-gradient(90deg, transparent 0 22px, rgba(71,85,105,.08) 22px 24px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 10px 24px rgba(15,23,42,.08);
+    }
+    html.dark .game-stage {
+      background-image: linear-gradient(160deg, rgba(71,85,105,.24), rgba(15,23,42,.16)), repeating-linear-gradient(90deg, transparent 0 22px, rgba(203,213,225,.07) 22px 24px);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 10px 24px rgba(0,0,0,.2);
+    }
+    .game-item-shadow { transition: transform 180ms ease, opacity 180ms ease, filter 180ms ease; }
+    .game-item-shadow.is-airborne { opacity: .24; filter: blur(4px); transform: scale(.62); }
+
     .screen-transition {
       animation: screenFadeSlide 180ms ease-out;
     }
@@ -981,25 +1025,60 @@
     ];
 
     const GAME_BINS = [
-      { id: "papel", label: "Papel", light: "#3B82F6", main: "#1D4ED8", dark: "#1E3A8A", lid: "#2563EB" },
-      { id: "plastico", label: "Plástico", light: "#F87171", main: "#DC2626", dark: "#991B1B", lid: "#EF4444" },
-      { id: "vidro", label: "Vidro", light: "#4ADE80", main: "#16A34A", dark: "#166534", lid: "#22C55E" },
-      { id: "metal", label: "Metal", light: "#FACC15", main: "#CA8A04", dark: "#854D0E", lid: "#EAB308" },
+      { id: "papel", label: "Papel", light: "#60A5FA", main: "#2563EB", dark: "#1E3A8A", lid: "#3B82F6" },
+      { id: "plastico", label: "Plástico", light: "#FB7185", main: "#E11D48", dark: "#9F1239", lid: "#F43F5E" },
+      { id: "vidro", label: "Vidro", light: "#4ADE80", main: "#16A34A", dark: "#14532D", lid: "#22C55E" },
+      { id: "metal", label: "Metal", light: "#FDE047", main: "#EAB308", dark: "#854D0E", lid: "#FACC15" },
       { id: "organico", label: "Orgânico", light: "#A16207", main: "#78350F", dark: "#451A03", lid: "#92400E" },
+      { id: "rejeito", label: "Rejeito", light: "#64748B", main: "#475569", dark: "#1E293B", lid: "#334155" },
     ];
 
     const GAME_ITEMS = [
-      { id: 1, kind: "jornal", name: "Jornal", bin: "papel", tip: "Jornais, revistas e folhas limpas devem ir na lixeira azul (Papel)." },
-      { id: 2, kind: "pet", name: "Garrafa PET", bin: "plastico", tip: "Garrafas PET amassadas e sem tampa solta vão na lixeira vermelha (Plástico)." },
-      { id: 3, kind: "pote_vidro", name: "Pote de vidro", bin: "vidro", tip: "Potes de conserva de vidro limpos vão na lixeira verde (Vidro)." },
-      { id: 4, kind: "lata_conserva", name: "Lata de conserva", bin: "metal", tip: "Latas de metal e alumínio são recicláveis e vão na lixeira amarela (Metal)." },
-      { id: 5, kind: "banana", name: "Casca de banana", bin: "organico", tip: "Cascas de frutas e restos de alimentos vão na lixeira marrom (Orgânico)." },
-      { id: 6, kind: "papelao", name: "Caixa de papelão", bin: "papel", tip: "Desmonte as caixas de papelão para ocupar menos espaço e coloque no azul (Papel)." },
-      { id: 7, kind: "sacola", name: "Sacola plástica", bin: "plastico", tip: "Sacolas plásticas limpas e secas vão na lixeira vermelha (Plástico)." },
-      { id: 8, kind: "frasco_vidro", name: "Frasco de vidro", bin: "vidro", tip: "Frascos de vidro devem ser descartados sem tampa na lixeira verde (Vidro)." },
-      { id: 9, kind: "lata_refri", name: "Lata de refrigerante", bin: "metal", tip: "Latas de alumínio podem ser recicladas infinitas vezes. Lixeira amarela (Metal)." },
-      { id: 10, kind: "legumes", name: "Restos de legumes", bin: "organico", tip: "Restos vegetais viram adubo e vão na lixeira marrom (Orgânico)." },
+      { id: 1, kind: "jornal", name: "Jornal limpo", bin: "papel", tip: "Jornal limpo e seco pode ser reciclado na lixeira azul (Papel)." },
+      { id: 2, kind: "papelao", name: "Caixa de papelão desmontada", bin: "papel", tip: "Papelão limpo deve ser desmontado para facilitar o transporte e a reciclagem." },
+      { id: 3, kind: "caderno", name: "Caderno e folhas usadas", bin: "papel", tip: "Folhas e cadernos sem espiral metálica vão para Papel. Retire o que não for papel, se possível." },
+      { id: 4, kind: "pet", name: "Garrafa PET amassada", bin: "plastico", tip: "PET vazio e limpo vai para Plástico. Amassar reduz o volume; retire a tampa quando orientado." },
+      { id: 5, kind: "sacola", name: "Sacola plástica limpa", bin: "plastico", tip: "Sacolas limpas e secas podem ser recicladas como Plástico; não as descarte com restos de comida." },
+      { id: 6, kind: "pote_iogurte", name: "Pote de iogurte lavado", bin: "plastico", tip: "Potes plásticos limpos e secos seguem para Plástico. Uma lavagem rápida remove resíduos." },
+      { id: 7, kind: "pote_vidro", name: "Pote de conserva limpo", bin: "vidro", tip: "Potes de vidro limpos vão para Vidro. Evite quebrá-los e proteja quem faz a triagem." },
+      { id: 8, kind: "frasco_vidro", name: "Frasco de vidro sem tampa", bin: "vidro", tip: "Frascos vazios e sem tampa podem ser encaminhados para Vidro; descarte com cuidado." },
+      { id: 9, kind: "garrafa_vidro", name: "Garrafa de vidro", bin: "vidro", tip: "Garrafas de vidro vazias são recicláveis. Mantenha-as inteiras e acondicionadas com segurança." },
+      { id: 10, kind: "lata_refri", name: "Lata de refrigerante", bin: "metal", tip: "Latas de alumínio limpas vão para Metal e podem voltar muitas vezes ao ciclo de reciclagem." },
+      { id: 11, kind: "lata_conserva", name: "Lata de conserva", bin: "metal", tip: "Latas de aço ou alumínio limpas são recicláveis. Cuidado com bordas cortantes." },
+      { id: 12, kind: "marmita", name: "Marmita de alumínio limpa", bin: "metal", tip: "Bandejas de alumínio limpas podem ser recicladas como Metal; retire restos de comida." },
+      { id: 13, kind: "banana", name: "Casca de banana", bin: "organico", tip: "Cascas de frutas são resíduos orgânicos e podem seguir para compostagem." },
+      { id: 14, kind: "legumes", name: "Restos de legumes", bin: "organico", tip: "Restos vegetais limpos são orgânicos e podem virar composto, conforme o serviço disponível." },
+      { id: 15, kind: "borra_cafe", name: "Borra e filtro de café", bin: "organico", tip: "Borra e filtro de papel usados são orgânicos; podem ser aproveitados na compostagem." },
+      { id: 16, kind: "pizza_gordurosa", name: "Caixa de pizza engordurada", bin: "rejeito", tip: "A gordura contamina as fibras do papelão e dificulta a reciclagem. Separe apenas a parte limpa; a engordurada é rejeito." },
+      { id: 17, kind: "esponja", name: "Esponja de cozinha usada", bin: "rejeito", tip: "A esponja combina materiais e não costuma ter reciclagem na coleta seletiva comum: vai para Rejeito." },
+      { id: 18, kind: "papel_sujo", name: "Papel higiênico ou guardanapo sujo", bin: "rejeito", tip: "Papel sanitário e guardanapo sujos não são recicláveis por contaminação: descarte como Rejeito." },
     ];
+
+    function shuffleGameItems(items = GAME_ITEMS) {
+      const shuffled = [...items];
+      for (let i = shuffled.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return shuffled;
+    }
+
+    function createGameDeck() {
+      const shuffled = shuffleGameItems();
+      const deck = shuffled.slice(0, 10);
+      const missingBins = GAME_BINS.filter((bin) => !deck.some((item) => item.bin === bin.id));
+      missingBins.forEach((missingBin) => {
+        const replacement = shuffled.find((item) => item.bin === missingBin.id && !deck.includes(item));
+        const replaceableIndexes = deck
+          .map((item, index) => ({ item, index }))
+          .filter(({ item }) => deck.filter((candidate) => candidate.bin === item.bin).length > 1);
+        if (replacement && replaceableIndexes.length) {
+          const target = replaceableIndexes[Math.floor(Math.random() * replaceableIndexes.length)];
+          deck[target.index] = replacement;
+        }
+      });
+      return shuffleGameItems(deck);
+    }
 
     function setupPwaManifest() {
       const renderPngIcon = (size) =>
@@ -1152,131 +1231,51 @@
     }
 
     function WasteItemIllustration({ kind }) {
-      switch (kind) {
-        case "jornal":
-          return (
-            <svg viewBox="0 0 96 96" className="w-20 h-20 pointer-events-none" aria-hidden="true">
-              <ellipse cx="48" cy="84" rx="28" ry="6" fill="#00000024" />
-              <rect x="20" y="18" width="56" height="60" rx="5" transform="rotate(-6 48 48)" fill="#CBD5E1" stroke="#64748B" strokeWidth="2" />
-              <rect x="20" y="16" width="56" height="62" rx="5" fill="#F8FAFC" stroke="#475569" strokeWidth="2" />
-              <rect x="26" y="22" width="44" height="8" rx="2" fill="#334155" />
-              <rect x="26" y="34" width="20" height="16" rx="2" fill="#93C5FD" stroke="#64748B" strokeWidth="1.5" />
-              <path d="M50 35h20M50 40h20M50 45h16M26 56h44M26 62h44M26 68h30" stroke="#64748B" strokeWidth="2.5" strokeLinecap="round" />
-            </svg>
-          );
-        case "pet":
-          return (
-            <svg viewBox="0 0 96 96" className="w-20 h-20 pointer-events-none" aria-hidden="true">
-              <ellipse cx="48" cy="86" rx="18" ry="5" fill="#00000024" />
-              <rect x="41" y="10" width="14" height="8" rx="2" fill="#EF4444" stroke="#991B1B" strokeWidth="1.8" />
-              <path d="M42 18h12l4 10H38l4-10z" fill="#BAE6FD" stroke="#0284C7" strokeWidth="2" />
-              <rect x="33" y="28" width="30" height="54" rx="8" fill="#E0F2FE" stroke="#0284C7" strokeWidth="2" />
-              <rect x="33" y="42" width="30" height="18" fill="#38BDF8" stroke="#0284C7" strokeWidth="1.5" />
-              <path d="M39 33v43" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.8" />
-              <path d="M35 66h26M35 72h26" stroke="#7DD3FC" strokeWidth="2" />
-            </svg>
-          );
-        case "pote_vidro":
-          return (
-            <svg viewBox="0 0 96 96" className="w-20 h-20 pointer-events-none" aria-hidden="true">
-              <ellipse cx="48" cy="84" rx="22" ry="5" fill="#00000024" />
-              <rect x="31" y="16" width="34" height="10" rx="3" fill="#D97706" stroke="#78350F" strokeWidth="2" />
-              <path d="M36 16v10M44 16v10M52 16v10M60 16v10" stroke="#FCD34D" strokeWidth="1.5" />
-              <rect x="27" y="27" width="42" height="53" rx="9" fill="#D1FAE5" fillOpacity="0.85" stroke="#059669" strokeWidth="2.2" />
-              <rect x="32" y="33" width="32" height="41" rx="6" fill="#ECFDF5" fillOpacity="0.65" />
-              <path d="M34 36v34" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" />
-              <circle cx="58" cy="40" r="2.5" fill="#FFFFFF" />
-            </svg>
-          );
-        case "lata_conserva":
-          return (
-            <svg viewBox="0 0 96 96" className="w-20 h-20 pointer-events-none" aria-hidden="true">
-              <ellipse cx="48" cy="84" rx="22" ry="5" fill="#00000024" />
-              <rect x="28" y="20" width="40" height="58" rx="6" fill="#CBD5E1" stroke="#475569" strokeWidth="2" />
-              <rect x="28" y="34" width="40" height="28" fill="#FDE047" stroke="#CA8A04" strokeWidth="1.5" />
-              <ellipse cx="48" cy="20" rx="20" ry="6" fill="#F1F5F9" stroke="#475569" strokeWidth="2" />
-              <ellipse cx="48" cy="20" rx="14" ry="3.5" fill="#94A3B8" />
-              <path d="M30 28h36M30 68h36" stroke="#64748B" strokeWidth="1.8" />
-              <path d="M35 28v42" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.65" />
-            </svg>
-          );
-        case "banana":
-          return (
-            <svg viewBox="0 0 96 96" className="w-20 h-20 pointer-events-none" aria-hidden="true">
-              <ellipse cx="48" cy="82" rx="26" ry="5" fill="#00000024" />
-              <rect x="44" y="16" width="8" height="10" rx="2" fill="#78350F" />
-              <path d="M48 24 C32 32, 18 52, 22 72 C32 68, 40 52, 46 38" fill="#FACC15" stroke="#A16207" strokeWidth="2" strokeLinejoin="round" />
-              <path d="M48 24 C64 32, 78 52, 74 72 C64 68, 56 52, 50 38" fill="#EAB308" stroke="#A16207" strokeWidth="2" strokeLinejoin="round" />
-              <path d="M48 25 C40 44, 38 62, 48 76 C58 62, 56 44, 48 25" fill="#FEF08A" stroke="#CA8A04" strokeWidth="2" strokeLinejoin="round" />
-              <circle cx="22" cy="72" r="2.5" fill="#78350F" />
-              <circle cx="74" cy="72" r="2.5" fill="#78350F" />
-            </svg>
-          );
-        case "papelao":
-          return (
-            <svg viewBox="0 0 96 96" className="w-20 h-20 pointer-events-none" aria-hidden="true">
-              <ellipse cx="48" cy="84" rx="28" ry="5" fill="#00000024" />
-              <polygon points="22,34 48,22 74,34 48,46" fill="#B45309" stroke="#78350F" strokeWidth="2" />
-              <polygon points="22,34 14,24 38,14 48,22" fill="#F59E0B" stroke="#78350F" strokeWidth="2" />
-              <polygon points="74,34 82,24 58,14 48,22" fill="#FBBF24" stroke="#78350F" strokeWidth="2" />
-              <polygon points="22,34 48,46 48,78 22,66" fill="#D97706" stroke="#78350F" strokeWidth="2" />
-              <polygon points="48,46 74,34 74,66 48,78" fill="#B45309" stroke="#78350F" strokeWidth="2" />
-              <path d="M32 50l8 4" stroke="#FEF3C7" strokeWidth="4" strokeLinecap="round" />
-            </svg>
-          );
-        case "sacola":
-          return (
-            <svg viewBox="0 0 96 96" className="w-20 h-20 pointer-events-none" aria-hidden="true">
-              <ellipse cx="48" cy="84" rx="22" ry="5" fill="#00000024" />
-              <path d="M32 32V20c0-4 6-4 6 0v12M58 32V20c0-4 6-4 6 0v12" fill="none" stroke="#60A5FA" strokeWidth="3.5" strokeLinecap="round" />
-              <path d="M26 32h44l5 44c0 4-4 6-8 6H29c-4 0-8-2-8-6l5-44Z" fill="#EFF6FF" stroke="#3B82F6" strokeWidth="2" />
-              <path d="M34 44h28M38 54h20" stroke="#93C5FD" strokeWidth="3" strokeLinecap="round" />
-              <path d="M29 44l4 26" stroke="#BFDBFE" strokeWidth="2" strokeLinecap="round" />
-            </svg>
-          );
-        case "frasco_vidro":
-          return (
-            <svg viewBox="0 0 96 96" className="w-20 h-20 pointer-events-none" aria-hidden="true">
-              <ellipse cx="48" cy="84" rx="20" ry="5" fill="#00000024" />
-              <rect x="40" y="14" width="16" height="14" rx="2" fill="#A7F3D0" stroke="#059669" strokeWidth="2" />
-              <rect x="38" y="14" width="20" height="5" rx="2" fill="#6EE7B7" stroke="#059669" strokeWidth="1.8" />
-              <path d="M40 28h16l10 14v32a6 6 0 0 1-6 6H36a6 6 0 0 1-6-6V42l10-14Z" fill="#D1FAE5" stroke="#059669" strokeWidth="2.2" />
-              <rect x="37" y="48" width="22" height="16" rx="3" fill="#FFFFFF" stroke="#10B981" strokeWidth="1.5" />
-              <path d="M35 44v26" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" />
-            </svg>
-          );
-        case "lata_refri":
-          return (
-            <svg viewBox="0 0 96 96" className="w-20 h-20 pointer-events-none" aria-hidden="true">
-              <ellipse cx="48" cy="84" rx="18" ry="5" fill="#00000024" />
-              <path d="M35 20l3-5h20l3 5" fill="#E2E8F0" stroke="#475569" strokeWidth="2" />
-              <rect x="32" y="20" width="32" height="58" rx="6" fill="#EF4444" stroke="#7F1D1D" strokeWidth="2" />
-              <path d="M32 38l32 14v12L32 50z" fill="#F8FAFC" opacity="0.9" />
-              <path d="M34 74h28" stroke="#CBD5E1" strokeWidth="4" strokeLinecap="round" />
-              <path d="M38 25v45" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.55" />
-            </svg>
-          );
-        case "legumes":
-          return (
-            <svg viewBox="0 0 96 96" className="w-20 h-20 pointer-events-none" aria-hidden="true">
-              <ellipse cx="48" cy="82" rx="26" ry="5" fill="#00000024" />
-              <path d="M28 58 C18 42, 26 22, 46 24 C50 38, 42 54, 28 58Z" fill="#22C55E" stroke="#15803D" strokeWidth="2" />
-              <path d="M30 55 L42 28" stroke="#86EFAC" strokeWidth="2" strokeLinecap="round" />
-              <path d="M40 42 L74 62 C78 64, 76 72, 70 72 L32 60 C28 54, 34 44, 40 42Z" fill="#F97316" stroke="#9A3412" strokeWidth="2" />
-              <path d="M48 48l-3 7M58 53l-3 7" stroke="#9A3412" strokeWidth="2" strokeLinecap="round" />
-              <circle cx="60" cy="36" r="9" fill="#EF4444" stroke="#991B1B" strokeWidth="2" />
-              <path d="M60 27c2-4 6-4 7-2" stroke="#15803D" strokeWidth="2.5" strokeLinecap="round" fill="none" />
-            </svg>
-          );
-        default:
-          return null;
-      }
+      const gradientId = `waste-gradient-${kind}`;
+      const isPlastic = ["pet", "sacola", "pote_iogurte"].includes(kind);
+      const isGlass = ["pote_vidro", "frasco_vidro", "garrafa_vidro"].includes(kind);
+      const isMetal = ["lata_conserva", "lata_refri", "marmita"].includes(kind);
+      return (
+        <svg viewBox="0 0 100 94" className="h-[74px] w-[82px] shrink-0 pointer-events-none" aria-hidden="true">
+          <defs>
+            <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stopColor={isGlass ? "#F0FDFA" : isPlastic ? "#FFFFFF" : isMetal ? "#F8FAFC" : "#FEF3C7"} />
+              <stop offset=".48" stopColor={isGlass ? "#6EE7B7" : isPlastic ? "#7DD3FC" : isMetal ? "#94A3B8" : "#D6A66B"} />
+              <stop offset="1" stopColor={isGlass ? "#047857" : isPlastic ? "#0369A1" : isMetal ? "#475569" : "#78350F"} />
+            </linearGradient>
+            <radialGradient id={`${gradientId}-shine`} cx=".28" cy=".18" r=".82">
+              <stop offset="0" stopColor="#FFFFFF" stopOpacity=".88" />
+              <stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
+            </radialGradient>
+            <pattern id={`${gradientId}-grain`} width="5" height="5" patternUnits="userSpaceOnUse">
+              <path d="M0 4.5 4.5 0M3 5l2-2" stroke="#713F12" strokeOpacity=".22" strokeWidth=".7" />
+            </pattern>
+          </defs>
+          <ellipse cx="50" cy="86" rx="29" ry="5" fill="#0F172A" opacity=".18" />
+          {kind === "jornal" && <g transform="rotate(-5 50 48)"><path d="M20 18h58v59H20z" rx="4" fill={`url(#${gradientId})`} stroke="#475569" strokeWidth="2"/><path d="M25 25h48v10H25z" fill="#334155"/><path d="M27 41h18v16H27z" fill="#93C5FD" stroke="#64748B"/><path d="M51 42h17M51 47h20M51 52h15M27 63h42M27 68h36" stroke="#64748B" strokeWidth="2.3" strokeLinecap="round"/><path d="M23 20h52v55H23z" fill={`url(#${gradientId}-shine)`}/></g>}
+          {kind === "papelao" && <g><path d="m18 39 34-19 31 16-34 20z" fill="#E5AE62" stroke="#8B5E34" strokeWidth="2"/><path d="m18 39 31 17v25L18 64z" fill="#C68B4E" stroke="#8B5E34" strokeWidth="2"/><path d="m49 56 34-20v26L49 81z" fill="#A96C39" stroke="#8B5E34" strokeWidth="2"/><path d="m25 36 22-12m10 33v24" stroke="#FDE68A" strokeWidth="3" opacity=".8"/></g>}
+          {kind === "caderno" && <g><path d="M27 15h49v65H27z" fill={`url(#${gradientId})`} stroke="#64748B" strokeWidth="2"/><path d="M27 15h9v65h-9z" fill="#2563EB"/><path d="M40 29h27M40 38h27M40 47h27M40 56h23M40 65h27" stroke="#64748B" strokeWidth="1.7" opacity=".7"/><path d="M24 23h7m-7 12h7m-7 12h7m-7 12h7m-7 12h7" stroke="#F8FAFC" strokeWidth="2"/></g>}
+          {kind === "pizza_gordurosa" && <g><path d="m17 61 39-39 28 44-50 9z" fill="#D6A66B" stroke="#78350F" strokeWidth="2.2"/><path d="m27 61 29-29 19 29z" fill="#FDE68A" stroke="#B45309" strokeWidth="1.5"/><circle cx="47" cy="50" r="4" fill="#DC2626"/><circle cx="63" cy="56" r="4" fill="#DC2626"/><path d="m24 63 47-5 8 9-45 8z" fill="#92400E" opacity=".45"/><circle cx="34" cy="65" r="7" fill="#F59E0B" opacity=".35"/><circle cx="56" cy="68" r="8" fill="#78350F" opacity=".28"/><path d="m22 28 56 42" stroke="#FFFFFF" strokeWidth="3" opacity=".35"/></g>}
+          {kind === "papel_sujo" && <g><path d="M25 27q9-10 18 0t18 0q9-10 18 0v42q-9 10-18 0t-18 0q-9 10-18 0z" fill="#F1F5F9" stroke="#94A3B8" strokeWidth="2"/><path d="M29 39q6-5 12 0t12 0m-23 13q6-5 12 0t12 0m8-13q5-4 10 0t8 0" fill="none" stroke="#CBD5E1" strokeWidth="2"/><circle cx="64" cy="60" r="7" fill="#A16207" opacity=".7"/><circle cx="42" cy="64" r="4" fill="#92400E" opacity=".55"/></g>}
+          {kind === "pet" && <g><path d="M43 12h14v8l6 9v43q0 8-8 8H43q-8 0-8-8V29l8-9z" fill={`url(#${gradientId})`} fillOpacity=".86" stroke="#0369A1" strokeWidth="2"/><path d="M42 12h16v7H42z" fill="#DC2626" stroke="#991B1B"/><path d="M39 34h22v11H39zM37 54h26v10H37z" fill="none" stroke="#0284C7" strokeWidth="2" opacity=".7"/><path d="M42 29v42" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity=".8"/><path d="M39 48 60 43" stroke="#0EA5E9" strokeWidth="2" opacity=".6"/></g>}
+          {kind === "sacola" && <g><path d="M31 34V22q0-9 8-7v19m22 0V22q0-9-8-7v19" fill="none" stroke="#38BDF8" strokeWidth="4" strokeLinecap="round"/><path d="m25 34 50 1 4 41q0 5-7 5H31q-7 0-7-5z" fill={`url(#${gradientId})`} fillOpacity=".55" stroke="#0284C7" strokeWidth="2"/><path d="m34 43 2 28m28-27-4 27M41 45h19" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity=".9"/><path d="M28 38q21 8 45 0" fill="none" stroke="#7DD3FC" strokeWidth="2"/></g>}
+          {kind === "pote_iogurte" && <g><path d="m31 25 38 0-5 52q-1 6-7 6H43q-6 0-7-6z" fill={`url(#${gradientId})`} fillOpacity=".84" stroke="#0369A1" strokeWidth="2"/><ellipse cx="50" cy="25" rx="20" ry="5" fill="#F8FAFC" stroke="#0369A1" strokeWidth="2"/><path d="M36 44h28v18H36z" fill="#FFFFFF" fillOpacity=".8"/><path d="M42 50h16M43 56h14" stroke="#0EA5E9" strokeWidth="2" strokeLinecap="round"/><path d="M38 31v39" stroke="#FFFFFF" strokeWidth="3" opacity=".8"/></g>}
+          {(kind === "pote_vidro" || kind === "frasco_vidro") && <g><path d={kind === "pote_vidro" ? "M31 27q0-5 6-5h26q6 0 6 5v48q0 7-7 7H38q-7 0-7-7z" : "M41 17h18v15l8 10v32q0 8-8 8H41q-8 0-8-8V42l8-10z"} fill={`url(#${gradientId})`} fillOpacity=".42" stroke="#047857" strokeWidth="2.2"/><path d={kind === "pote_vidro" ? "M29 23h42v8H29z" : "M39 14h22v6H39z"} fill="#CBD5E1" stroke="#64748B" strokeWidth="2"/><path d="M38 33v36" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity=".9"/><path d="M60 39q5 14 0 29" fill="none" stroke="#A7F3D0" strokeWidth="3" opacity=".7"/></g>}
+          {kind === "garrafa_vidro" && <g><path d="M43 13h14v10l6 8v40q0 12-13 12T37 71V31l6-8z" fill={`url(#${gradientId})`} fillOpacity=".45" stroke="#047857" strokeWidth="2.2"/><path d="M41 13h18v7H41z" fill="#CBD5E1" stroke="#475569" strokeWidth="1.5"/><path d="M41 34v34" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity=".9"/><path d="M39 55h22" stroke="#A7F3D0" strokeWidth="6" opacity=".48"/></g>}
+          {(kind === "lata_conserva" || kind === "lata_refri") && <g><path d="M33 22q17-7 34 0v51q-17 8-34 0z" fill={`url(#${gradientId})`} stroke="#475569" strokeWidth="2"/><ellipse cx="50" cy="22" rx="17" ry="5" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.5"/><ellipse cx="50" cy="73" rx="17" ry="5" fill="#64748B" stroke="#334155" strokeWidth="1.5"/><path d="M35 34h30v25H35z" fill={kind === "lata_refri" ? "#DC2626" : "#FACC15"} opacity=".92"/><path d="M38 27v40" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" opacity=".68"/><path d="M37 39h26" stroke="#FFFFFF" strokeWidth="2" opacity=".7"/><ellipse cx="50" cy="21" rx="5" ry="1.8" fill="#475569"/></g>}
+          {kind === "marmita" && <g><path d="M22 39q28-11 56 0l-5 29q-23 10-46 0z" fill={`url(#${gradientId})`} stroke="#475569" strokeWidth="2"/><ellipse cx="50" cy="39" rx="28" ry="8" fill="#E2E8F0" stroke="#64748B" strokeWidth="2"/><ellipse cx="50" cy="40" rx="21" ry="4" fill="#CBD5E1"/><path d="M27 45q23 7 46 0m-43 20q20 7 40 0" fill="none" stroke="#FFFFFF" strokeWidth="2" opacity=".7"/></g>}
+          {kind === "banana" && <g><path d="M48 20q-7 29-23 46 22 5 41-15 9-10 10-22-9 8-18 2-6-4-10-11z" fill="#FACC15" stroke="#A16207" strokeWidth="2.4"/><path d="M48 23q-4 25-18 39 21 0 37-19 6-7 8-14-12 8-21-1z" fill="#FEF08A"/><path d="M47 19h8v8h-8zm28 7 5-3v7l-6 2z" fill="#78350F"/><path d="M32 64q14-2 24-14" fill="none" stroke="#EAB308" strokeWidth="3"/></g>}
+          {kind === "legumes" && <g><path d="M27 61q-9-16 3-30 11 2 15 13-2 14-18 17z" fill="#22C55E" stroke="#15803D" strokeWidth="2"/><path d="m30 56 12-22m-8 31q9-16 26-12 8 8-1 17-17 6-25-5z" fill="#F97316" stroke="#9A3412" strokeWidth="2"/><circle cx="67" cy="35" r="10" fill="#EF4444" stroke="#991B1B" strokeWidth="2"/><path d="M65 25q3-7 9-3M29 64q8 6 16 1" fill="none" stroke="#15803D" strokeWidth="2.5" strokeLinecap="round"/></g>}
+          {kind === "borra_cafe" && <g><path d="M24 41h48l-5 33q-18 12-37 0z" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="2"/><path d="M29 43q18 5 38 0l-3 9q-16 5-33 0z" fill="#78350F"/><circle cx="38" cy="61" r="3" fill="#92400E"/><circle cx="51" cy="64" r="4" fill="#A16207"/><circle cx="61" cy="60" r="2.5" fill="#713F12"/><path d="M30 69q18 5 34 0" fill="none" stroke="#CBD5E1" strokeWidth="2"/></g>}
+          {kind === "esponja" && <g><path d="M25 34q2-9 11-9h29q10 0 10 10v31q0 10-10 10H34q-10 0-10-10z" fill="#FACC15" stroke="#A16207" strokeWidth="2"/><path d="M27 52q0-8 8-8h32q7 0 7 8v14q0 8-9 8H34q-8 0-8-8z" fill="#2563EB" stroke="#1E3A8A" strokeWidth="2"/><circle cx="38" cy="36" r="2" fill="#FEF3C7"/><circle cx="52" cy="33" r="2.5" fill="#FEF3C7"/><circle cx="64" cy="39" r="2" fill="#FEF3C7"/><path d="M33 60h28" stroke="#60A5FA" strokeWidth="2" opacity=".7"/></g>}
+        </svg>
+      );
     }
 
-    function Bin3D({ bin, isHovered, isItemSelected, onSelect, binRef }) {
+    function Bin3D({ bin, isHovered, isItemSelected, dropState = "idle", onSelect, binRef }) {
       const gradId = `bin-grad-${bin.id}`;
       const sideGradId = `bin-side-${bin.id}`;
-      const lidOpen = isHovered;
+      const lidOpen = isHovered || dropState === "success";
 
       return (
         <button
@@ -1284,80 +1283,75 @@
           type="button"
           onClick={() => onSelect(bin.id)}
           aria-label={`Lixeira ${bin.label}`}
-          className={`group relative min-h-[44px] flex flex-col items-center justify-end pt-3 pb-2 px-1 rounded-2xl transition-all duration-200 cursor-pointer select-none ${
-            lidOpen
-              ? "scale-105 bg-[var(--surface-alt)] ring-4 ring-[var(--brand)]/50 shadow-lg"
-              : isItemSelected
-              ? "hover:scale-105 bg-[var(--surface-alt)] ring-2 ring-[var(--brand)]/35"
-              : "hover:scale-105 active:scale-95"
-          }`}
+          className={`group relative min-h-[44px] flex flex-col items-center justify-end rounded-2xl px-0.5 pt-1 pb-1 transition-all duration-200 cursor-pointer select-none ${
+            lidOpen ? "scale-105 bg-[var(--surface-alt)] ring-2 ring-[var(--brand)] shadow-lg" : isItemSelected ? "bg-[var(--surface-alt)] ring-1 ring-[var(--brand)]/40" : "active:scale-95"
+          } ${dropState === "error" ? "game-shake" : ""}`}
         >
-          <svg viewBox="0 0 110 135" className="w-full max-w-[82px] h-auto overflow-visible" aria-hidden="true">
+          <svg viewBox="0 0 110 112" className="w-full max-w-[82px] h-[84px] overflow-visible" aria-hidden="true">
             <defs>
               <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor={bin.light} />
-                <stop offset="50%" stopColor={bin.main} />
+                <stop offset="0%" stopColor={bin.dark} />
+                <stop offset="18%" stopColor={bin.light} />
+                <stop offset="42%" stopColor={bin.main} />
+                <stop offset="68%" stopColor={bin.light} />
                 <stop offset="100%" stopColor={bin.dark} />
               </linearGradient>
               <linearGradient id={sideGradId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={bin.dark} stopOpacity="0.35" />
-                <stop offset="100%" stopColor={bin.dark} stopOpacity="0.8" />
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.48" />
+                <stop offset="22%" stopColor="#FFFFFF" stopOpacity="0.04" />
+                <stop offset="100%" stopColor={bin.dark} stopOpacity="0.72" />
               </linearGradient>
+              <linearGradient id={`${gradId}-pedal`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#E2E8F0"/><stop offset=".45" stopColor="#64748B"/><stop offset="1" stopColor="#334155"/></linearGradient>
             </defs>
 
-            <ellipse cx="55" cy="126" rx="38" ry="6" fill="#00000033" />
-            <circle cx="30" cy="121" r="5" fill="#334155" />
-            <circle cx="80" cy="121" r="5" fill="#334155" />
-
+            <ellipse cx="55" cy="105" rx="38" ry="6" fill="#0F172A" opacity=".2" />
             <path
-              d="M19 36 L91 36 L83 118 C82.5 121 79.5 123 76 123 L34 123 C30.5 123 27.5 121 27 118 Z"
+              d="M25 39 Q55 34 85 39 L79 96 Q78 101 73 102 H37 Q32 101 31 96 Z"
               fill={`url(#${gradId})`}
+              stroke={bin.dark}
+              strokeWidth="2.5"
+            />
+            <path
+              d="M69 38 85 39 79 96 Q78 101 73 102H64Z"
+              fill={`url(#${sideGradId})`}
+            />
+            <ellipse cx="55" cy="39" rx="31" ry="8" fill="#0F172A" />
+            <path d="M36 46 39 88" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" opacity=".46" />
+            <path d="M45 45 47 91" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" opacity=".25" />
+            <path d="M29 44q26 7 52 0" fill="none" stroke="#FFFFFF" strokeOpacity=".25" strokeWidth="2" />
+            <path
+              d="M22 37 Q55 30 88 37 L86 44 Q55 51 24 44Z"
+              fill={bin.main}
               stroke={bin.dark}
               strokeWidth="2"
             />
-            <path
-              d="M72 36 L91 36 L83 118 C82.5 121 79.5 123 76 123 L66 123 Z"
-              fill={`url(#${sideGradId})`}
-            />
-            <path d="M27 42 L32 115" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" opacity="0.28" />
-            <ellipse cx="55" cy="36" rx="35" ry="7" fill="#18241C" />
-            <path
-              d="M16 36 C16 31 94 31 94 36 L92 43 C92 46 18 46 18 43 Z"
-              fill={bin.main}
-              stroke={bin.dark}
-              strokeWidth="1.8"
-            />
-
-            <circle cx="55" cy="75" r="19" fill="rgba(0,0,0,0.28)" />
-            <g transform="translate(41, 61)" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 2 L20 11 L15 11" />
-              <path d="M8 11 L14 2" />
-              <path d="M24 18 L19 26 L16 21" />
-              <path d="M19 14 L24 18" />
-              <path d="M4 18 L9 26 L12 22" />
-              <path d="M9 14 L4 18" />
-            </g>
+            <circle cx="55" cy="69" r="15" fill="#0F172A" fillOpacity=".2" />
+            <g transform="translate(44 58) scale(.8)" fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" opacity=".95"><path d="M14 2 20 11h-5M8 11l6-9M24 18l-5 8-3-5m3-7 5 4M4 18l5 8 3-5m-3-7-5 4"/></g>
+            <circle cx="55" cy="100" r="3" fill="#334155" />
+            <path d="M55 99v5h17" fill="none" stroke="#475569" strokeWidth="3" strokeLinecap="round" />
+            <path d="M67 103h17q2 0 2 2t-2 2H67q-2 0-2-2t2-2Z" fill={`url(#${gradId}-pedal)`} stroke="#334155" strokeWidth="1" />
+            <circle cx="78" cy="100" r="2" fill="#CBD5E1" stroke="#475569" />
 
             <g
               style={{
-                transformOrigin: "88px 30px",
-                transform: lidOpen ? "translateY(-10px) rotate(-24deg)" : "translateY(0px) rotate(0deg)",
-                transition: "transform 200ms cubic-bezier(0.22, 1, 0.36, 1)",
+                transformOrigin: "50% 100%",
+                transform: lidOpen ? "perspective(100px) rotateX(-58deg) translateY(-3px)" : "perspective(100px) rotateX(0deg)",
+                transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
             >
-              <rect x="44" y="13" width="22" height="7" rx="3" fill={bin.dark} />
+              <rect x="47" y="27" width="16" height="7" rx="3" fill="#CBD5E1" stroke="#334155" strokeWidth="1" />
               <path
-                d="M15 31 C15 18 95 18 95 31 L93 36 C93 39 17 39 17 36 Z"
+                d="M18 31 Q55 20 92 31 L88 38 Q55 47 22 38Z"
                 fill={bin.lid}
                 stroke={bin.dark}
                 strokeWidth="2"
               />
-              <path d="M26 24 C38 20 62 20 74 23" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" opacity="0.4" fill="none" />
+              <path d="M29 31q25-8 49-1" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity=".55" fill="none" />
             </g>
           </svg>
 
           <span
-            className="mt-1 px-2 py-0.5 rounded-xl text-[13px] leading-[18px] font-semibold text-white shadow-sm"
+            className="mt-0.5 w-full truncate rounded-lg px-1 py-0.5 text-center text-[11px] leading-[15px] font-bold text-white shadow-sm"
             style={{ backgroundColor: bin.dark }}
           >
             {bin.label}
@@ -2152,7 +2146,27 @@
       const [itemSelected, setItemSelected] = useState(false);
       const [dragState, setDragState] = useState(null);
       const [hoveredBinId, setHoveredBinId] = useState(null);
+      const [gameDeck, setGameDeck] = useState(() => createGameDeck());
+      const [gameStreak, setGameStreak] = useState(0);
+      const [gameBestStreak, setGameBestStreak] = useState(0);
+      const [gameCorrectCount, setGameCorrectCount] = useState(0);
+      const [gameMode, setGameMode] = useState("livre");
+      const [gameSoundEnabled, setGameSoundEnabled] = useState(false);
+      const [gameTimeLeft, setGameTimeLeft] = useState(12);
+      const [gameHasPlayed, setGameHasPlayed] = useState(false);
+      const [gameAnimation, setGameAnimation] = useState(null);
+      const [gameDropState, setGameDropState] = useState(null);
+      const [gameParticles, setGameParticles] = useState(0);
       const binRefs = useRef({});
+      const gameResolveTimeoutRef = useRef(null);
+      const gameAudioContextRef = useRef(null);
+
+      useEffect(() => () => {
+        if (gameResolveTimeoutRef.current) clearTimeout(gameResolveTimeoutRef.current);
+        if (gameAudioContextRef.current && gameAudioContextRef.current.close) {
+          gameAudioContextRef.current.close().catch(() => {});
+        }
+      }, []);
 
       const showToast = (msg) => {
         setToastMessage(msg);
@@ -2383,23 +2397,91 @@
         return list.sort((a, b) => a.bairroName.localeCompare(b.bairroName, "pt-BR"));
       })();
 
-      const currentItem = GAME_ITEMS[gameRound - 1];
+      const currentItem = gameDeck[gameRound - 1] || GAME_ITEMS[0];
 
-      const handlePlayMove = (binId) => {
-        if (gameFeedback || gameFinished) return;
-        const isCorrect = binId === currentItem.bin;
-        const chosenBin = GAME_BINS.find((b) => b.id === binId);
-        if (isCorrect) setGameScore((s) => s + 10);
-        else setGameLives((l) => Math.max(0, l - 1));
+      const playGameTone = (isCorrect) => {
+        if (!gameSoundEnabled) return;
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          const context = gameAudioContextRef.current || new AudioContextClass();
+          gameAudioContextRef.current = context;
+          if (context.state === "suspended") context.resume().catch(() => {});
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+          const now = context.currentTime;
+          oscillator.type = isCorrect ? "sine" : "triangle";
+          oscillator.frequency.setValueAtTime(isCorrect ? 520 : 190, now);
+          if (isCorrect) oscillator.frequency.exponentialRampToValueAtTime(880, now + 0.18);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.08, now + 0.018);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + (isCorrect ? 0.22 : 0.16));
+          oscillator.connect(gain);
+          gain.connect(context.destination);
+          oscillator.start(now);
+          oscillator.stop(now + (isCorrect ? 0.23 : 0.17));
+          oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+        } catch (_) {
+          // Áudio é opcional; a rodada continua mesmo quando o navegador o bloqueia.
+        }
+      };
+
+      const settleGameMove = (binId, timeout = false) => {
+        if (gameFeedback || gameFinished || gameAnimation) return;
+        const isCorrect = !timeout && binId === currentItem.bin;
+        const chosenBin = GAME_BINS.find((bin) => bin.id === binId);
+        const nextStreak = isCorrect ? gameStreak + 1 : 0;
+        const pointsEarned = isCorrect ? 10 + gameStreak * 2 : 0;
+        setGameHasPlayed(true);
+        if (isCorrect) {
+          setGameScore((score) => score + pointsEarned);
+          setGameCorrectCount((count) => count + 1);
+          setGameStreak(nextStreak);
+          setGameBestStreak((best) => Math.max(best, nextStreak));
+          setGameParticles((count) => count + 1);
+        } else {
+          setGameLives((lives) => Math.max(0, lives - 1));
+          setGameStreak(0);
+        }
+        playGameTone(isCorrect);
         setItemSelected(false);
         setHoveredBinId(null);
         setDragState(null);
-        setGameFeedback({
-          correct: isCorrect,
-          tip: currentItem.tip,
-          chosenLabel: chosenBin ? chosenBin.label : "",
-        });
+        setGameDropState(binId ? { binId, result: isCorrect ? "success" : "error" } : null);
+        setGameAnimation(isCorrect ? "dive" : "recoil");
+        if (gameResolveTimeoutRef.current) clearTimeout(gameResolveTimeoutRef.current);
+        gameResolveTimeoutRef.current = setTimeout(() => {
+          setGameAnimation(null);
+          setGameDropState(null);
+          setGameFeedback({
+            correct: isCorrect,
+            pointsEarned,
+            tip: currentItem.tip,
+            chosenLabel: timeout ? "— (tempo esgotado)" : chosenBin ? chosenBin.label : "",
+          });
+          gameResolveTimeoutRef.current = null;
+        }, 260);
       };
+
+      const handlePlayMove = (binId) => settleGameMove(binId, false);
+
+      useEffect(() => {
+        if (residentScreen !== "jogo" || gameFinished || gameFeedback || gameAnimation || gameMode !== "esteira") {
+          setGameTimeLeft(12);
+          return undefined;
+        }
+        const startedAt = Date.now();
+        setGameHasPlayed(true);
+        const timer = setInterval(() => {
+          const remaining = Math.max(0, 12 - (Date.now() - startedAt) / 1000);
+          setGameTimeLeft(remaining);
+          if (remaining <= 0) {
+            clearInterval(timer);
+            settleGameMove(null, true);
+          }
+        }, 100);
+        return () => clearInterval(timer);
+      }, [residentScreen, gameFinished, gameFeedback, gameAnimation, gameMode, gameRound]);
 
       const detectBinAtPoint = (clientX, clientY) => {
         for (const bin of GAME_BINS) {
@@ -2439,11 +2521,14 @@
         try {
           e.currentTarget.releasePointerCapture(e.pointerId);
         } catch (_) {}
-        if (dragState.active) {
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        const moved = dragState.active || Math.hypot(dx, dy) > 6;
+        if (moved) {
           const hitBin = detectBinAtPoint(e.clientX, e.clientY) || hoveredBinId;
           setDragState(null);
           setHoveredBinId(null);
-          if (hitBin) handlePlayMove(hitBin);
+          if (hitBin) settleGameMove(hitBin);
         } else {
           setDragState(null);
           setHoveredBinId(null);
@@ -2452,6 +2537,8 @@
       };
 
       const handleNextRound = () => {
+        if (gameResolveTimeoutRef.current) clearTimeout(gameResolveTimeoutRef.current);
+        gameResolveTimeoutRef.current = null;
         if (gameLives <= 0 || gameRound >= 10) {
           setGameFinished(true);
           setGameFeedback(null);
@@ -2460,9 +2547,13 @@
         setGameRound((r) => r + 1);
         setGameFeedback(null);
         setItemSelected(false);
+        setGameTimeLeft(12);
       };
 
       const resetGame = () => {
+        if (gameResolveTimeoutRef.current) clearTimeout(gameResolveTimeoutRef.current);
+        gameResolveTimeoutRef.current = null;
+        setGameDeck(createGameDeck());
         setGameRound(1);
         setGameScore(0);
         setGameLives(3);
@@ -2471,6 +2562,13 @@
         setItemSelected(false);
         setDragState(null);
         setHoveredBinId(null);
+        setGameStreak(0);
+        setGameBestStreak(0);
+        setGameCorrectCount(0);
+        setGameHasPlayed(false);
+        setGameAnimation(null);
+        setGameDropState(null);
+        setGameTimeLeft(12);
       };
 
       const currentDriverRoute = routes.find((r) => r.id === selectedRouteId) || routes[0];
@@ -4028,132 +4126,149 @@
                 )}
 
                 {role === "morador" && residentScreen === "jogo" && (
-                  <div className="space-y-4">
-                    <h1 className={TITLE_CLS}>Jogo da separação</h1>
+                  <div className="space-y-3 pb-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className={CAPTION_CLS}>Aprenda brincando</p>
+                        <h1 className="text-[20px] leading-[26px] font-bold text-[var(--text)]">Jogo da separação</h1>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setGameSoundEnabled((enabled) => !enabled)}
+                        aria-label={gameSoundEnabled ? "Desligar sons do jogo" : "Ligar sons do jogo"}
+                        aria-pressed={gameSoundEnabled}
+                        className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] text-[20px] font-semibold text-[var(--text)]"
+                      >
+                        {gameSoundEnabled ? "♪" : "♩̸"}
+                      </button>
+                    </div>
+
+                    <section className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2" aria-label="Modo de jogo">
+                      {[{ id: "livre", label: "Modo Livre" }, { id: "esteira", label: "Modo Esteira" }].map((mode) => (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          disabled={gameHasPlayed && !gameFinished}
+                          aria-pressed={gameMode === mode.id}
+                          onClick={() => {
+                            setGameMode(mode.id);
+                            if (gameFinished) resetGame();
+                          }}
+                          className={`min-h-[40px] flex-1 rounded-xl px-2 text-[13px] leading-[18px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${gameMode === mode.id ? "bg-[var(--brand)] text-[var(--brand-on)]" : "bg-[var(--surface-alt)] text-[var(--text)]"}`}
+                        >
+                          {mode.label}
+                        </button>
+                      ))}
+                    </section>
 
                     {!gameFinished ? (
                       <>
-                        <section className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 transition-colors">
+                        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2" aria-label="Placar">
                           <div className="flex items-center justify-between gap-2">
-                            <div>
-                              <p className={CAPTION_CLS}>Pontuação</p>
-                              <p className="text-[16px] leading-[24px] font-semibold text-[var(--brand-text)]">{gameScore} pts</p>
+                            <div className="min-w-0">
+                              <p className={CAPTION_CLS}>Pontos</p>
+                              <p className="text-[17px] leading-[22px] font-bold text-[var(--brand-text)]">{gameScore}</p>
                             </div>
-                            <p className="text-[16px] leading-[24px] font-semibold text-[var(--text)]">
-                              Rodada {gameRound} de 10
-                            </p>
-                            <div className="flex items-center gap-1" aria-label={`${gameLives} vidas`}>
-                              {[1, 2, 3].map((v) => (
-                                <span
-                                  key={v}
-                                  className={v <= gameLives ? "text-[var(--danger)]" : "text-[var(--border)]"}
-                                >
-                                  <Icon name="heart" className="w-6 h-6" />
-                                </span>
-                              ))}
+                            <div className="min-w-0 text-center">
+                              <p className="text-[14px] leading-[20px] font-bold text-[var(--text)]">{gameRound}<span className={CAPTION_CLS}> / 10</span></p>
+                              <p className={`truncate ${CAPTION_CLS}`}>{gameStreak > 1 ? `Sequência x${gameStreak}` : "Combo"}</p>
+                            </div>
+                            <div className="flex items-center gap-0.5" aria-label={`${gameLives} vidas`}>
+                              {[1, 2, 3].map((v) => <span key={v} className={v <= gameLives ? "text-[var(--danger)]" : "text-[var(--border)]"}><Icon name="heart" className="h-5 w-5" /></span>)}
                             </div>
                           </div>
+                          {gameMode === "esteira" && (
+                            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface-alt)]" role="progressbar" aria-label="Tempo da rodada" aria-valuemin="0" aria-valuemax="12" aria-valuenow={Math.ceil(gameTimeLeft)}>
+                              <div className={`h-full rounded-full transition-[width] duration-100 ${gameTimeLeft < 4 ? "bg-[var(--danger)]" : "bg-[var(--brand)]"}`} style={{ width: `${Math.max(0, (gameTimeLeft / 12) * 100)}%` }} />
+                            </div>
+                          )}
                         </section>
 
-                        <section className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 relative overflow-visible transition-colors">
+                        <section className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-center">
                           {!gameFeedback ? (
-                            <div className="space-y-4 text-center">
-                              <p className={CAPTION_CLS}>
-                                Arraste o resíduo até a lixeira 3D ou toque na lixeira correta
-                              </p>
-
-                              <div className="flex justify-center">
+                            <div className="game-stage relative overflow-hidden rounded-xl border border-[var(--border)] px-3 pb-3 pt-2">
+                              {gameMode === "esteira" && <div className="game-conveyor absolute inset-x-0 bottom-0 h-2 opacity-35" style={{ backgroundImage: "repeating-linear-gradient(110deg, var(--border-strong) 0 8px, transparent 8px 16px)" }} />}
+                              <p className={`relative z-10 mb-1 ${CAPTION_CLS}`}>{gameMode === "esteira" ? "A esteira está andando: separe antes que o tempo acabe!" : "Segure e arraste o item — ou escolha a lixeira tocando nela"}</p>
+                              <div className="relative z-10 flex min-h-[104px] flex-col items-center justify-center">
+                                <div className={`game-item-shadow mb-[-8px] h-3 w-24 rounded-full bg-slate-900/35 ${dragState?.active || gameAnimation === "dive" ? "is-airborne" : ""}`} />
                                 <div
                                   onPointerDown={handleItemPointerDown}
                                   onPointerMove={handleItemPointerMove}
                                   onPointerUp={handleItemPointerUp}
                                   onPointerCancel={handleItemPointerUp}
-                                  style={
-                                    dragState && dragState.active
-                                      ? {
-                                          transform: `translate3d(${dragState.dx}px, ${dragState.dy}px, 0) scale(1.08) rotate(-3deg)`,
-                                          zIndex: 50,
-                                          position: "relative",
-                                        }
-                                      : undefined
-                                  }
-                                  className={`touch-none select-none w-52 min-h-[44px] p-4 rounded-2xl border-2 flex flex-col items-center gap-2 transition-shadow ${
-                                    dragState && dragState.active
-                                      ? "border-[var(--brand)] bg-[var(--surface)] shadow-2xl cursor-grabbing"
-                                      : itemSelected
-                                      ? "border-[var(--brand)] bg-[var(--brand-soft)] shadow-md cursor-grab"
-                                      : "border-dashed border-[var(--border-strong)] bg-[var(--surface-alt)] hover:border-[var(--brand)] cursor-grab"
+                                  style={dragState?.active ? {
+                                    transform: `translate3d(${dragState.dx}px, ${dragState.dy}px, 0) scale(1.1) rotate(${Math.max(-14, Math.min(14, dragState.dx * 0.08))}deg)`,
+                                    zIndex: 50,
+                                    position: "relative",
+                                    "--drag-x": `${dragState.dx}px`,
+                                    "--drag-y": `${dragState.dy}px`,
+                                    "--drag-rotate": `${Math.max(-14, Math.min(14, dragState.dx * 0.08))}deg`,
+                                  } : undefined}
+                                  className={`relative flex min-h-[88px] w-full max-w-[272px] touch-none select-none flex-row items-center gap-3 rounded-2xl border-2 px-3 py-2 text-left transition-shadow ${
+                                    gameAnimation === "dive" ? "game-item-dive border-[var(--brand)] bg-[var(--surface)] shadow-xl" :
+                                    gameAnimation === "recoil" ? "game-item-recoil border-[var(--danger)] bg-[var(--surface)]" :
+                                    dragState?.active ? "border-[var(--brand)] bg-[var(--surface)] shadow-2xl cursor-grabbing" :
+                                    itemSelected ? "border-[var(--brand)] bg-[var(--brand-soft)] shadow-md cursor-grab" :
+                                    "border-[var(--border-strong)] bg-[var(--surface)] shadow-lg cursor-grab"
                                   }`}
                                 >
                                   <WasteItemIllustration kind={currentItem.kind} />
-                                  <p className={TITLE_CLS}>{currentItem.name}</p>
-                                  <span className={CAPTION_CLS}>
-                                    {dragState?.active ? "Solte sobre a lixeira" : "Segure e arraste"}
-                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="text-[14px] leading-[18px] font-bold text-[var(--text)]">{currentItem.name}</p>
+                                    <p className={`mt-1 ${CAPTION_CLS}`}>{dragState?.active ? "Solte na lixeira" : "Arraste para separar"}</p>
+                                  </div>
                                 </div>
                               </div>
+                              {gameAnimation === "dive" && <div className="pointer-events-none absolute inset-0 z-20" aria-hidden="true">{Array.from({ length: 8 }).map((_, index) => <span key={`${gameParticles}-${index}`} className="game-particle absolute left-1/2 top-[58%] h-2 w-2 rounded-full bg-amber-400" style={{ "--particle-x": `${Math.cos(index * Math.PI / 4) * 58}px`, "--particle-y": `${Math.sin(index * Math.PI / 4) * 42 - 12}px`, animationDelay: `${index * 18}ms` }} />)}</div>}
                             </div>
                           ) : (
-                            <div className="space-y-4">
-                              <div
-                                className={`p-4 rounded-2xl border ${
-                                  gameFeedback.correct
-                                    ? "bg-[var(--brand-soft)] border-[var(--brand)]"
-                                    : "bg-[var(--danger-bg)] border-[var(--danger)]"
-                                }`}
-                              >
-                                <p className="text-[16px] leading-[24px] font-semibold text-[var(--text)]">
-                                  {gameFeedback.correct
-                                    ? "Muito bem! Você acertou (+10 pts)."
-                                    : `Ops! Não vai na lixeira ${gameFeedback.chosenLabel}.`}
-                                </p>
+                            <div className={`rounded-xl border p-3 text-left ${gameFeedback.correct ? "border-[var(--brand)] bg-[var(--brand-soft)]" : "border-[var(--danger)] bg-[var(--danger-bg)]"}`} role="status" aria-live="polite">
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="text-[14px] leading-[20px] font-bold text-[var(--text)]">{gameFeedback.correct ? `Muito bem! +${gameFeedback.pointsEarned} pts` : gameFeedback.chosenLabel.includes("tempo") ? "Tempo esgotado!" : `Quase! Não vai em ${gameFeedback.chosenLabel}.`}</p>
+                                {gameFeedback.correct && <span className="shrink-0 rounded-lg bg-[var(--brand)] px-2 py-1 text-[11px] leading-[15px] font-bold text-[var(--brand-on)]">Acertou</span>}
                               </div>
-                              <p className={TEXT_CLS}>{gameFeedback.tip}</p>
+                              <p className={`mt-1 ${CAPTION_CLS}`}>{gameFeedback.tip}</p>
                             </div>
                           )}
                         </section>
 
                         {!gameFeedback ? (
-                          <section className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 transition-colors">
-                            <div className="grid grid-cols-3 min-[420px]:grid-cols-5 gap-2 items-end">
+                          <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2.5">
+                            <div className="grid grid-cols-3 gap-2.5" aria-label="Lixeiras para separação">
                               {GAME_BINS.map((bin) => (
                                 <Bin3D
                                   key={bin.id}
                                   bin={bin}
                                   isHovered={hoveredBinId === bin.id}
                                   isItemSelected={itemSelected}
+                                  dropState={gameDropState?.binId === bin.id ? gameDropState.result : "idle"}
                                   onSelect={handlePlayMove}
-                                  binRef={(el) => {
-                                    binRefs.current[bin.id] = el;
-                                  }}
+                                  binRef={(el) => { binRefs.current[bin.id] = el; }}
                                 />
                               ))}
                             </div>
                           </section>
                         ) : (
-                          <section>
-                            <button type="button" onClick={handleNextRound} className={BTN_PRIMARY}>
-                              {gameLives <= 0 || gameRound >= 10 ? "Ver resultado" : "Próxima rodada"}
-                            </button>
-                          </section>
+                          <button type="button" onClick={handleNextRound} className={`${BTN_PRIMARY} min-h-[48px] py-3`}>
+                            {gameLives <= 0 || gameRound >= 10 ? "Ver resultado" : "Próxima rodada"}
+                          </button>
                         )}
                       </>
                     ) : (
                       <>
-                        <section className={CARD_CLS}>
-                          <div className="space-y-4 text-center">
-                            <p className={CAPTION_CLS}>Fim de jogo</p>
-                            <p className={TITLE_CLS}>Sua pontuação: {gameScore} de 100</p>
-                            <p className={TEXT_CLS}>
-                              {gameScore >= 70
-                                ? "Parabéns! Você sabe separar muito bem os resíduos."
-                                : "Bom treino! Cada material no lugar certo ajuda Canoinhas."}
-                            </p>
+                        <section className={`${CARD_CLS} !p-5`}>
+                          <div className="space-y-3 text-center">
+                            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--brand-soft)] text-3xl" aria-hidden="true">♻</div>
+                            <p className={CAPTION_CLS}>Partida concluída · {gameCorrectCount}/10 acertos</p>
+                            <p className={TITLE_CLS}>{gameScore} pontos</p>
+                            <p className="text-[16px] leading-[24px] font-bold text-[var(--brand-text)]">{gameBestStreak >= 5 ? "Mestre da Separação" : gameBestStreak >= 3 ? "Separador Consciente" : "Em Treinamento"}</p>
+                            <p className={TEXT_CLS}>Sua melhor sequência foi de {gameBestStreak}. Você separou corretamente cerca de <strong>~{(gameCorrectCount * 0.4).toFixed(1)} kg</strong> de resíduos nesta estimativa lúdica.</p>
                           </div>
                         </section>
-                        <section className="space-y-4">
-                          <button type="button" onClick={resetGame} className={BTN_PRIMARY}>Jogar de novo</button>
-                          <button type="button" onClick={() => setResidentScreen("dias")} className={BTN_SECONDARY}>Ver dias de coleta</button>
+                        <section className="space-y-2">
+                          <button type="button" onClick={resetGame} className={BTN_PRIMARY}>Jogar novamente</button>
+                          <button type="button" onClick={() => setResidentScreen("mural_moeda_verde")} className={BTN_SECONDARY}>Conhecer o Moeda Verde</button>
+                          <button type="button" onClick={() => setResidentScreen("dias")} className="min-h-[44px] w-full rounded-xl px-3 text-[14px] leading-[20px] font-semibold text-[var(--brand-text)] underline underline-offset-2">Ver dias de coleta</button>
                         </section>
                       </>
                     )}
